@@ -1,0 +1,741 @@
+fileFormatVersion: 2
+guid: d07c65f3b044e4c63b7525483cff440d
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 4479296868049844053
+    second: penguin psd_0
+  - first:
+      213: 4927899947763354944
+    second: penguin psd_1
+  - first:
+      213: 533288243721868324
+    second: penguin psd_2
+  - first:
+      213: -3225975180161916348
+    second: penguin psd_3
+  - first:
+      213: -6260241251612948280
+    second: penguin psd_4
+  - first:
+      213: 1761417691996251088
+    second: penguin psd_5
+  - first:
+      213: -1362749453836583573
+    second: penguin psd_6
+  - first:
+      213: -4113904463401412739
+    second: penguin psd_7
+  - first:
+      213: -6796944427381168713
+    second: penguin psd_8
+  - first:
+      213: 5171082606751780108
+    second: penguin psd_9
+  - first:
+      213: 8500578316041255947
+    second: penguin psd_10
+  - first:
+      213: 8836338478285537748
+    second: penguin psd_11
+  - first:
+      213: 6169024262660675449
+    second: penguin psd_12
+  - first:
+      213: -5072844763916269159
+    second: penguin psd_13
+  - first:
+      213: 6799917853052182909
+    second: penguin psd_14
+  - first:
+      213: -8212908966434678257
+    second: penguin psd_15
+  - first:
+      213: -1858875166725837573
+    second: penguin psd_16
+  - first:
+      213: -4392768775825071313
+    second: penguin psd_17
+  - first:
+      213: 8679208058444919954
+    second: penguin psd_18
+  - first:
+      213: 3331185399832291999
+    second: penguin psd_19
+  - first:
+      213: -7158938254837132446
+    second: penguin psd_20
+  - first:
+      213: 5881456738901593931
+    second: penguin psd_21
+  - first:
+      213: -8598968631984987630
+    second: penguin psd_22
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 0
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 0
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 0
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 0
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: penguin psd_0
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 425
+        width: 98
+        height: 88
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 55771a7e4c8a92e30800000000000000
+      internalID: 4479296868049844053
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_1
+      rect:
+        serializedVersion: 2
+        x: 101
+        y: 425
+        width: 96
+        height: 88
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 04dc913b4ea636440800000000000000
+      internalID: 4927899947763354944
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_2
+      rect:
+        serializedVersion: 2
+        x: 199
+        y: 483
+        width: 50
+        height: 33
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4241fe905de966700800000000000000
+      internalID: 533288243721868324
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_3
+      rect:
+        serializedVersion: 2
+        x: 250
+        y: 482
+        width: 32
+        height: 33
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 442e8346aa80b33d0800000000000000
+      internalID: -3225975180161916348
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_4
+      rect:
+        serializedVersion: 2
+        x: 199
+        y: 434
+        width: 52
+        height: 47
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8c80d55ffb72f19a0800000000000000
+      internalID: -6260241251612948280
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_5
+      rect:
+        serializedVersion: 2
+        x: 252
+        y: 433
+        width: 44
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 0d36688fe00d17810800000000000000
+      internalID: 1761417691996251088
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_6
+      rect:
+        serializedVersion: 2
+        x: 296
+        y: 447
+        width: 33
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b6d7636879a861de0800000000000000
+      internalID: -1362749453836583573
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_7
+      rect:
+        serializedVersion: 2
+        x: 298
+        y: 399
+        width: 43
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d77901bdfa978e6c0800000000000000
+      internalID: -4113904463401412739
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_8
+      rect:
+        serializedVersion: 2
+        x: 2
+        y: 356
+        width: 210
+        height: 67
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7b5efd71e076ca1a0800000000000000
+      internalID: -6796944427381168713
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_9
+      rect:
+        serializedVersion: 2
+        x: 213
+        y: 351
+        width: 85
+        height: 82
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c0d04a7bb3063c740800000000000000
+      internalID: 5171082606751780108
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_10
+      rect:
+        serializedVersion: 2
+        x: 298
+        y: 351
+        width: 43
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b0cf601c0fe18f570800000000000000
+      internalID: 8500578316041255947
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_11
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 182
+        width: 208
+        height: 173
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4d14351770bf0aa70800000000000000
+      internalID: 8836338478285537748
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_12
+      rect:
+        serializedVersion: 2
+        x: 210
+        y: 289
+        width: 101
+        height: 61
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 977d7aac1e6cc9550800000000000000
+      internalID: 6169024262660675449
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_13
+      rect:
+        serializedVersion: 2
+        x: 313
+        y: 285
+        width: 23
+        height: 30
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 99902167092a999b0800000000000000
+      internalID: -5072844763916269159
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_14
+      rect:
+        serializedVersion: 2
+        x: 209
+        y: 201
+        width: 84
+        height: 87
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d71230582492e5e50800000000000000
+      internalID: 6799917853052182909
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_15
+      rect:
+        serializedVersion: 2
+        x: 294
+        y: 251
+        width: 39
+        height: 32
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f0a5a031fc2e50e80800000000000000
+      internalID: -8212908966434678257
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_16
+      rect:
+        serializedVersion: 2
+        x: 293
+        y: 201
+        width: 42
+        height: 47
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: bfce28572e2f336e0800000000000000
+      internalID: -1858875166725837573
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_17
+      rect:
+        serializedVersion: 2
+        x: 1
+        y: 1
+        width: 227
+        height: 181
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f23e4808210c903c0800000000000000
+      internalID: -4392768775825071313
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_18
+      rect:
+        serializedVersion: 2
+        x: 229
+        y: 131
+        width: 93
+        height: 69
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2943157aebdb27870800000000000000
+      internalID: 8679208058444919954
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_19
+      rect:
+        serializedVersion: 2
+        x: 324
+        y: 101
+        width: 18
+        height: 50
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f9aa8f5c87fba3e20800000000000000
+      internalID: 3331185399832291999
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_20
+      rect:
+        serializedVersion: 2
+        x: 229
+        y: 2
+        width: 82
+        height: 127
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2635a7f369756ac90800000000000000
+      internalID: -7158938254837132446
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_21
+      rect:
+        serializedVersion: 2
+        x: 313
+        y: 81
+        width: 11
+        height: 18
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b4f8e042eb12f9150800000000000000
+      internalID: 5881456738901593931
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: penguin psd_22
+      rect:
+        serializedVersion: 2
+        x: 318
+        y: 2
+        width: 9
+        height: 19
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 212eec7a6935aa880800000000000000
+      internalID: -8598968631984987630
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      penguin psd_0: 4479296868049844053
+      penguin psd_1: 4927899947763354944
+      penguin psd_10: 8500578316041255947
+      penguin psd_11: 8836338478285537748
+      penguin psd_12: 6169024262660675449
+      penguin psd_13: -5072844763916269159
+      penguin psd_14: 6799917853052182909
+      penguin psd_15: -8212908966434678257
+      penguin psd_16: -1858875166725837573
+      penguin psd_17: -4392768775825071313
+      penguin psd_18: 8679208058444919954
+      penguin psd_19: 3331185399832291999
+      penguin psd_2: 533288243721868324
+      penguin psd_20: -7158938254837132446
+      penguin psd_21: 5881456738901593931
+      penguin psd_22: -8598968631984987630
+      penguin psd_3: -3225975180161916348
+      penguin psd_4: -6260241251612948280
+      penguin psd_5: 1761417691996251088
+      penguin psd_6: -1362749453836583573
+      penguin psd_7: -4113904463401412739
+      penguin psd_8: -6796944427381168713
+      penguin psd_9: 5171082606751780108
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

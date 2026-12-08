@@ -1,0 +1,555 @@
+{
+  "id": "SL-DCR",
+  "bets": [
+    0.5,
+    1,
+    1.5,
+    2,
+    2.5,
+    3,
+    3.5,
+    4,
+    4.5,
+    5,
+    10,
+    15,
+    20,
+    25,
+    30,
+    35,
+    40,
+    45,
+    50
+  ],
+  "name": "DIAMOND CRUSH",
+  "lines": [],
+  "matrix": {
+    "x": 6,
+    "y": 6
+  },
+  "symbols": [
+    {
+      "id": 0,
+      "name": "BlueDrop",
+      "type": "base",
+      "description": "Base gem - blue drop",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 1,
+      "name": "PinkHexagon",
+      "type": "base",
+      "description": "Base gem - pink hexagon",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 2,
+      "name": "OrangeOctagon",
+      "type": "base",
+      "description": "Base gem - orange octagon",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 3,
+      "name": "PurpleDiamond",
+      "type": "base",
+      "description": "Base gem - purple diamond",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 4,
+      "name": "TealTriangle",
+      "type": "base",
+      "description": "Base gem - teal triangle",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 5,
+      "name": "GoldStar",
+      "type": "base",
+      "description": "Base gem - gold star",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 6,
+      "name": "BlueSquare",
+      "type": "base",
+      "description": "Base gem - blue square",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 7,
+      "name": "RedPentagon",
+      "type": "base",
+      "description": "Base gem - red pentagon",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 67,
+        "1": 67,
+        "2": 67,
+        "3": 67,
+        "4": 67,
+        "5": 67
+      },
+      "freeReelsInstance": {
+        "0": 59,
+        "1": 59,
+        "2": 59,
+        "3": 59,
+        "4": 59,
+        "5": 59
+      }
+    },
+    {
+      "id": 8,
+      "name": "Premium10X",
+      "type": "premium",
+      "description": "PREMIUM10X - pays 10x the awarded meter value (100x on a BLUE space). Symbols substituting for it do not pay 10x. Paid in its normal turn, not after the other symbols (confirmed from real spins).",
+      "payMultiplier": 10,
+      "reelsInstance": {
+        "0": 6,
+        "1": 6,
+        "2": 6,
+        "3": 6,
+        "4": 6,
+        "5": 6
+      },
+      "freeReelsInstance": {
+        "0": 40,
+        "1": 40,
+        "2": 40,
+        "3": 40,
+        "4": 40,
+        "5": 40
+      }
+    },
+    {
+      "id": 9,
+      "name": "Bonus",
+      "type": "bonus",
+      "description": "BONUS (penguin) - 4 or more destroyed during a game trigger the Free Games Bonus. Symbols that substitute for BONUS do not count.",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 26,
+        "1": 26,
+        "2": 26,
+        "3": 26,
+        "4": 26,
+        "5": 26
+      },
+      "freeReelsInstance": {
+        "0": 100,
+        "1": 100,
+        "2": 100,
+        "3": 100,
+        "4": 100,
+        "5": 100
+      }
+    },
+    {
+      "id": 10,
+      "name": "UnstableWild",
+      "type": "unstableWild",
+      "description": "UNSTABLE WILD (pink) - reels 2-5 only. Wild for every symbol except the other wilds. Activated in a Matching Group, it destroys the 8 surrounding spaces.",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 0,
+        "1": 10,
+        "2": 10,
+        "3": 10,
+        "4": 10,
+        "5": 0
+      },
+      "freeReelsInstance": {
+        "0": 0,
+        "1": 50,
+        "2": 50,
+        "3": 50,
+        "4": 50,
+        "5": 0
+      }
+    },
+    {
+      "id": 11,
+      "name": "ShatteringWild",
+      "type": "shatteringWild",
+      "description": "SHATTERING WILD (blue) - reels 2-5 only. Wild for every symbol except the other wilds. Activated in a Matching Group, it destroys its whole row and column.",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 0,
+        "1": 10,
+        "2": 10,
+        "3": 10,
+        "4": 10,
+        "5": 0
+      },
+      "freeReelsInstance": {
+        "0": 0,
+        "1": 50,
+        "2": 50,
+        "3": 50,
+        "4": 50,
+        "5": 0
+      }
+    },
+    {
+      "id": 12,
+      "name": "ShockingWild",
+      "type": "shockingWild",
+      "description": "SHOCKING WILD (green) - reels 2-5 only. Wild for every symbol except the other wilds. Activated in a Matching Group, it destroys both full diagonals through its space.",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 0,
+        "1": 10,
+        "2": 10,
+        "3": 10,
+        "4": 10,
+        "5": 0
+      },
+      "freeReelsInstance": {
+        "0": 0,
+        "1": 50,
+        "2": 50,
+        "3": 50,
+        "4": 50,
+        "5": 0
+      }
+    },
+    {
+      "id": 13,
+      "name": "PersistingWild",
+      "type": "persistingWild",
+      "description": "PERSISTING WILD - never lands on the reels; created when two like wilds pair (after both explode). Wild for every symbol except Unstable/Shattering/Shocking. Falls with the cascade. Every screen it explodes the 8 surrounding spaces and stays, unless it is on the bottom row or in no Matching Group: then it explodes one last time, is paid and removed (confirmed from real spins).",
+      "payMultiplier": 1,
+      "reelsInstance": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      },
+      "freeReelsInstance": {
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0,
+        "4": 0,
+        "5": 0
+      }
+    }
+  ],
+  "features": {
+    "rtp": {
+      "note": "Simulated 94.3-94.6% over 3x1M spins (GENRTP, 2026-11-24, after lone Persisting wilds explode): base ~74%, free games ~20.5%, hit ~55%, free games ~1 in 83, ~11.3 games per trigger. Reel weights: base reels base 67 / premium 6 / bonus 26 / each landing wild 10; free reels 59 / 13 / 18 / 12. Free base weight 58 gives ~96%. Real reel weights unknown.",
+      "target": 0.95
+    },
+    "meter": {
+      "overflow": "holdTopSection",
+      "sections": [
+        {
+          "slices": 6,
+          "valueMultiplier": 0.02,
+          "displayValueAtReferenceBet": 0.02
+        },
+        {
+          "slices": 8,
+          "valueMultiplier": 0.04,
+          "displayValueAtReferenceBet": 0.04
+        },
+        {
+          "slices": 10,
+          "valueMultiplier": 0.08,
+          "displayValueAtReferenceBet": 0.08
+        },
+        {
+          "slices": 12,
+          "valueMultiplier": 0.12,
+          "displayValueAtReferenceBet": 0.12
+        },
+        {
+          "slices": 14,
+          "valueMultiplier": 0.16,
+          "displayValueAtReferenceBet": 0.16
+        },
+        {
+          "slices": 16,
+          "valueMultiplier": 0.2,
+          "displayValueAtReferenceBet": 0.2
+        },
+        {
+          "slices": 18,
+          "valueMultiplier": 0.24,
+          "displayValueAtReferenceBet": 0.24
+        },
+        {
+          "slices": 20,
+          "valueMultiplier": 0.3,
+          "displayValueAtReferenceBet": 0.3
+        },
+        {
+          "slices": 22,
+          "valueMultiplier": 0.4,
+          "displayValueAtReferenceBet": 0.4
+        },
+        {
+          "slices": 24,
+          "valueMultiplier": 0.6,
+          "displayValueAtReferenceBet": 0.6
+        },
+        {
+          "slices": 26,
+          "valueMultiplier": 0.8,
+          "displayValueAtReferenceBet": 0.8
+        },
+        {
+          "slices": 28,
+          "valueMultiplier": 1,
+          "displayValueAtReferenceBet": 1
+        }
+      ],
+      "valueBase": "totalBet",
+      "description": "Pay Per Symbol Meter. Starting from the bottom, each destroyed symbol lights one slice and pays the value of the section that slice is in. Values are multiples of the total bet. Slices per section confirmed from real spins for sections 1-4 (6, 8, 10, 12); sections 5+ assume the same +2 pattern (14 ... 28). Used-up wilds and destroyed BONUS light a slice and pay (confirmed). The meter resets when the game ends.",
+      "referenceBet": 1,
+      "removedWildsPayOnMeter": true,
+      "destroyedBonusPaysOnMeter": true
+    },
+    "wilds": {
+      "types": {
+        "shocking": {
+          "pattern": "diagonals",
+          "symbolId": 12
+        },
+        "unstable": {
+          "pattern": "adjacent8",
+          "symbolId": 10
+        },
+        "persisting": {
+          "pattern": "adjacent8",
+          "symbolId": 13,
+          "removeOnBottomRow": true,
+          "removeWhenNotInGroup": true,
+          "explodeWhenNotInGroup": true
+        },
+        "shattering": {
+          "pattern": "rowAndColumn",
+          "symbolId": 11
+        }
+      },
+      "description": "Persisting, Unstable, Shattering and Shocking wilds are wild for all symbols except each other. Unstable, Shattering and Shocking only appear on reels 2-5.",
+      "landingReels": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "substitutesForBonus": true,
+      "substitutesForPremium": true,
+      "substitutesPayPremiumMultiplier": false,
+      "activatedWildsImmuneToOtherExplosions": true
+    },
+    "cascade": {
+      "description": "Destroyed symbols are removed, remaining symbols fall, and new symbols fall in from above. Repeats until a screen destroys nothing. After maxCascades refills the last screen is still paid, but nothing refills it and any pending watermarks are dropped (safety limit; never reached in 1M simulated spins).",
+      "maxCascades": 30
+    },
+    "payOrder": {
+      "cellOrder": "bottomUp",
+      "description": "Matched to real-game spins (2026-11-24). Pay steps: all Matching Group symbols (group by group in symbol order, flood-fill from the first cell found bottom row up), then pink-watermark destructions, then each activated wild as its own step (bottom row first, left to right; the used-up wild first, then its pattern), then wilds that leave without exploding. Multiplied symbols (PREMIUM10X, blue watermark) are paid in their turn, not deferred, contrary to the written rules.",
+      "deferMultiplied": false
+    },
+    "freeGames": {
+      "awards": {
+        "4": 8,
+        "5": 10,
+        "6": 15,
+        "7": 20
+      },
+      "enabled": true,
+      "minBonus": 4,
+      "retrigger": true,
+      "description": "4 or more destroyed BONUS during a game trigger Free Games. Wilds, and non-BONUS symbols on GREEN watermark spaces, do not collect for BONUS. Free games use an alternate reel set with the meter values of the triggering game; 4 or more BONUS during a free game award more games the same way. maxTotalFreeGames is a safety limit (not in the written rules): one trigger can never give more than this many free games in total, retriggers included.",
+      "bonusSymbolId": 9,
+      "maxTotalFreeGames": 100,
+      "extraGamesPerBonusAbove": {
+        "above": 7,
+        "games": 5
+      }
+    },
+    "wildPairs": {
+      "combos": [
+        {
+          "pair": [
+            "unstable",
+            "shattering"
+          ],
+          "areaFrom": "unstable",
+          "watermark": "pink"
+        },
+        {
+          "pair": [
+            "unstable",
+            "shocking"
+          ],
+          "areaFrom": "shocking",
+          "watermark": "green"
+        },
+        {
+          "pair": [
+            "shattering",
+            "shocking"
+          ],
+          "areaFrom": "shattering",
+          "watermark": "blue"
+        }
+      ],
+      "enabled": true,
+      "sameType": {
+        "transformTo": "persisting",
+        "explodeBeforeTransform": true
+      },
+      "description": "Two of Unstable/Shattering/Shocking horizontally adjacent and activated in a Matching Group trigger an enhancement. Pairs form left to right.",
+      "requireSameGroup": false,
+      "areaIncludesWildSpace": true,
+      "pairedWildsStillExplode": true
+    },
+    "watermarks": {
+      "blue": {
+        "effect": "payMultiplier",
+        "multiplier": 10,
+        "description": "Symbols destroyed on BLUE spaces pay 10x the meter value; PREMIUM10X pays 100x.",
+        "premiumMultiplier": 100
+      },
+      "pink": {
+        "effect": "destroy",
+        "description": "Remaining symbols, except activated wilds, on PINK spaces are destroyed after Matching Groups are destroyed.",
+        "sparesActivatedWilds": true
+      },
+      "green": {
+        "effect": "wild",
+        "description": "Symbols on GREEN spaces are wild for all symbols except the wilds; they do not pay 10x for PREMIUM10X and do not collect for BONUS."
+      }
+    },
+    "matchingGroups": {
+      "minSize": 4,
+      "wildsChain": true,
+      "description": "Groups of 4 or more of the same symbol connected horizontally and/or vertically. All symbols in a group are destroyed except Unstable, Shattering and Shocking wilds, which are activated.",
+      "wildMayJoinMultipleGroups": true
+    }
+  },
+  "linesCount": [
+    1
+  ],
+  "platformJackpot": true
+}
