@@ -9,30 +9,36 @@ blocked or decided. If the two disagree, trust `ToDo.md`.
 
 ---
 
-## Diamond Crush — the conversion in progress (2026-12-04)
+## Diamond Crush — the conversion in progress (updated 2026-12-21)
 
 This project is **Aladdin's Treasure's client (SL-AT) being converted to Diamond Crush** (game id
-`SL-DCR`). The folder is already `Assets/SL-DCR`, but **the code is still Aladdin's Treasure's,
-unchanged**: it plays a 5 × 3, 243-ways reel slot with a BlueOrb free-games bonus. Nothing of Diamond
-Crush is in the code yet.
+`SL-DCR`). The code conversion began 2026-12-09 (`ToDo.md`, "Conversion (code)"). **The base game's
+code is Diamond Crush's**: the backend is bound (the result filter, the `game:init`, the `result`,
+the opening board, the result log), and the board (`GridView` / `CellView`), the spin logic and the
+meter (`MeterView`) are built (§4, §5). **The board is in the scene** (built and wired 2026-12-15 with
+`Tools > SL-DCR > Board Setup`). **Still AT's:** the free games' presentation (deferred by the owner
+until the base game works — `FreeGames.md`), and AT's reel code, frames and orbs, which stay until
+they are removed last.
 
 Diamond Crush is a **different kind of game**: a 6 × 6 **cascading** match game, not a reel slot.
 Matching groups are destroyed, the symbols above fall, new symbols fall in, and that repeats until a
 screen destroys nothing. Its only feature is **free games**.
 
 **Where things stand:**
-- **The docs** are being rewritten for Diamond Crush first (this file and `ToDo.md`).
+- **The docs:** this file, `ToDo.md` (read first) and `FreeGames.md`.
 - **The game's rules** below come from the `game:init` (captured 2026-12-04) and, where the init is
-  silent, the backend's config `Config/SL-DCR_config.json` (reference, never loaded). The owner's
-  description of the game is still to come.
+  silent, the backend's config `Config/SL-DCR_config.json` (reference, never loaded); checked against
+  the player's rules page in the scene (2026-12-17). **The owner's description of the look** is in
+  §5 ("How a screen should look", 2026-12-19) and `FreeGames.md`; the board's place comes from the
+  owner's 1920 × 1080 mock (2026-12-15).
 - **The backend:** the `game:init`, **four mock base spins** (2026-12-04) and **two logs**
   (2026-12-07, played with raised wild / Premium10X / Bonus weights: 27 results — triggers, two full
   free-games rounds and the games after them, every watermark colour, Persisting Wilds, ×10 and ×100,
-  the free-games cap and the cascade limit) are captured and described (§3), **none bound** —
-  today's converters would read them wrongly. **Every field of the `result` has now been seen.**
+  the free-games cap and the cascade limit) are captured and described (§3). **Both are bound**
+  (2026-12-09, §3). **Every field of the `result` has now been seen.**
   (Log 2 ran with the backend's free-games cap set to 10, temporarily.)
-- **The code:** sections 1–12 describe it as it is — Aladdin's Treasure's. Parts marked **(AT)** are
-  that game's and are expected to be replaced; the rest is meant to carry over (§13).
+- **The code:** sections 1–12 describe it as it is. Parts marked **(AT)** are Aladdin's Treasure's
+  and are expected to be replaced or removed; the rest carries over (§13).
 
 **Where the code came from.** Aladdin's Treasure was itself a conversion of *Wild Jokers*, which goes
 back through *Gold of Luck* and *Golden Dynasty* to *Sizzling 7s*. Names from those games survive in
@@ -44,7 +50,9 @@ only where it explains the code.
 ## The game — Diamond Crush (from the init, the spins and the config)
 
 Read from the `game:init` and the mock spins (§3) and, for what neither shows, from
-`Config/SL-DCR_config.json`. Not yet checked against the owner's description. **Init** = the init
+`Config/SL-DCR_config.json`. Checked against the player's rules page in the scene (2026-12-17, "The
+rules page" below — it differs on the pay order and the cap). The owner's description of the look
+is in §5 and `FreeGames.md`. **Init** = the init
 says so; **spin** = seen in a captured spin; **config only** = only the config file says so, and the
 client gets it from nowhere at run time. "The log" = the first 2026-12-07 capture, "log 2" the
 second (§3).
@@ -202,7 +210,7 @@ Matched to the real game's spins (backend, 2026-11-24). Within a screen:
 4. then wilds that leave without exploding (not seen).
 
 Multiplied symbols (Premium10X, Blue watermark) are paid **in their turn**, not deferred — contrary to
-the written rules. This matters to the client because the meter's slice decides each symbol's value,
+the written rules (the rules page, below, also says top to bottom). This matters to the client because the meter's slice decides each symbol's value,
 so the order the server pays in is the order the meter must light. **The client never works the order
 out**: each screen's `paySteps` list the destroyed cells in pay order, each with its `meterSlice`
 (§3). The spins match steps 1 and 3: groups in symbol order (spin 1: OrangeOctagon 2 before
@@ -241,11 +249,66 @@ RedPentagon 7; spin 3: PurpleDiamond, TealTriangle, GoldStar), each starting fro
 Simulated RTP 94.3–94.6 %: base ~74 %, free games ~20.5 %; a hit ~55 % of games; free games about 1
 in 83, ~11.3 games per trigger. The real reel weights are unknown.
 
-### Open (until the owner's description and the mock spins)
+### The rules page (the scene's `InfoPageObject`, read 2026-12-17)
 
-The end of a free-games round (not captured yet); how a cascade step looks; how the meter is shown;
-whether the board is drawn as falling columns or a grid; the free games' presentation; the jackpot.
-These go in `ToDo.md` as they come up.
+The player's rules page, built by the owner in the scene: `InfoPageObject → InfoPage → Viewport →
+Content`, a scroll view. It is **fixed text** — one TMP object per printed line (`Body (1)` …
+`Body (159)`), so a sentence runs over several objects and the full stops lose their spaces where
+lines join. No code writes into it. (`UIManager.paytableTexts` still names AT's old paytable texts,
+which are not on this page — the info-page item in `ToDo.md`.) Its sections, top to bottom:
+
+- **Title** "PAYTABLE", then **matching groups**: 4+ of a symbol connected horizontally and/or
+  vertically; every symbol in a group is destroyed except the Unstable, Shattering and Shocking wilds;
+  those three land only on reels 2–5; the four wilds are wild for every symbol except each other.
+- **Base Symbols**: the 8 gems, then a tile each for the four wilds, Premium10X, the three watermarks
+  and the Bonus. The watermark tiles show what each does: **Pink — a bomb** (destroy), **Green —
+  "WILD"**, **Blue — "10X"**.
+- **How to play — the meter**: each destroyed symbol lights one slice, from the bottom, and pays the
+  lit section's cash value; Premium10X pays 10×; "all values on the meter have already been multiplied
+  by the bet multiplier". **The pay order as written**: symbols destroyed together are evaluated top
+  to bottom, then left to right; Premium10X and other multiplied symbols after the rest; Premium10X on
+  watermarked spaces last. A symbol standing in for Premium10X doesn't pay 10×.
+- **How to play — the cascade**: symbols fall in from above; groups are paid and destroyed; the board
+  cascades to fill the spaces, and new groups pay; this repeats until no symbol can be destroyed with
+  every space filled; then the meter resets and the game ends. At most **30 cascades** a game.
+- **Activating wilds**: the three landing wilds in a group are activated; once the group's other
+  symbols are destroyed, the activated wilds are evaluated top to bottom, left to right, and destroy
+  their pattern — **Unstable: the spaces connected to it** (the 8 around), **Shattering: its row and
+  column**, **Shocking: its diagonals**. Activated wilds are not destroyed by each other's patterns.
+- **Wild pairs**: two of the three landing wilds, horizontally adjacent and activated in a group,
+  pair, left to right:
+  - Unstable + Shattering → the Unstable's area turns **Pink**: on the next evaluation, the remaining
+    symbols on it (activated wilds spared) are destroyed after the groups.
+  - Unstable + Shocking → the Shocking's area turns **Green**: on the next evaluation, the symbols on
+    it are wild for everything except the four wilds; one standing in for Premium10X doesn't pay 10×.
+  - Shattering + Shocking → the Shattering's area turns **Blue**: on the next evaluation, symbols
+    destroyed on it pay 10× the meter's value, Premium10X 100×.
+  - Two like wilds → both become **Persisting Wilds**: activated whenever in a group, the Unstable
+    pattern, independent of each other; they stay until they reach the bottom row or are in no
+    winning group; wild for everything except the three landing wilds.
+  - **Watermarks** are removed after the one evaluation that follows them. A space under two
+    watermarks does both — and **is drawn as a striped space in the two colours**.
+- **Free Games Bonus**: 4+ Bonus destroyed in a game trigger it; stand-ins don't count, nor do the
+  wilds or non-Bonus symbols on Green; **4 → 8, 5 → 10, 6 → 15, 7 → 20, +5 for each one more**. The
+  free games use another reel set with the same combinations, keep the triggering game's meter
+  values, and 4+ Bonus in a free game add games the same way, to those remaining.
+- An **InfoBackBtn** closes it.
+
+**Against the server.** Everything above matches the spins (this section's earlier parts) except:
+
+| The page says | The server does | |
+|---|---|---|
+| Symbols destroyed together are evaluated **top to bottom**, then left to right | groups in symbol order, each flood-filled **from the bottom row up** ("Pay order") | the client lights the meter in the server's order either way; which is right is the backend's / owner's call |
+| Activated wilds are evaluated **top to bottom**, left to right | **bottom row first**, left to right | as above |
+| Premium10X and multiplied symbols are evaluated **after** the others; Premium10X on watermarks last | paid **in their turn** | as above — the meter's slice decides a symbol's value, so the order changes the win |
+| Meter values are already "multiplied by the bet multiplier" | the cash is the section value × `meterBet` | reads as the cash at the current bet — `MeterView.valueDisplay` (`ToDo.md`, "Rules to settle") |
+| — (no cap) | one trigger's games are capped at **100** | the page doesn't say so |
+
+### Open
+
+What is still undecided about the game — the meter's labels, the pay order (the rules page vs the
+server), the board after the cascade limit, the jackpot — is in `ToDo.md`, "Rules to settle". How a
+screen looks is in §5; the free games' look in `FreeGames.md`.
 
 ---
 
@@ -273,15 +336,19 @@ Assets/SL-DCR/Scripts/
 ├── Config/
 │   └── SL-DCR_config.json   the backend's own Diamond Crush config — reference only, never loaded
 ├── Core/
-│   └── GameDataModels.cs    every wire model, every client model, InitDataConverter       (~1060)
+│   └── GameDataModels.cs    every wire model, every client model, InitDataConverter       (~1860)
 ├── Managers/
 │   ├── GameManager.cs       THE CONTROLLER: round state, the spin lifecycle              (~1150)
-│   ├── SlotView.cs          the board: reels, symbols, layers, win presentation          (~2020)
+│   ├── GridView.cs          Diamond Crush's board: fixed items, the spin, each screen (§5) (~1310)
+│   ├── CellView.cs          one animation slot on the board's animation layer (§5)      (~640)
+│   ├── MeterView.cs         the Pay Per Symbol meter: 12 sections, lit from the server's slices (§5) (~220)
+│   ├── SlotView.cs          (AT) the board: reels, symbols, layers, win presentation     (~2020)
 │   ├── SpineAnimController.cs   plays one SkeletonGraphic: Play / Stop / duration (vendor-supplied — leave as is)
 │   ├── UIManager.cs         buttons, panels, popups, autoplay, the win box, jackpots     (~1850)
 │   ├── AudioManager.cs      every cue, one method per cue                                 (~420)
 │   └── PopupManager.cs      connection / error / exit popups                (~720, PROTECTED)
-├── Editor/                  local editor tooling, gitignored — empty today
+├── Editor/                  local editor tooling, gitignored
+│   └── BoardSetup.cs        Tools > SL-DCR > Board Setup: builds, wires and checks the board (ToDo, scene list)
 ├── Feature/                 (AT) the free games' views
 │   ├── FeaturePopupView.cs  "N FREE GAMES", CONGRATULATIONS / COLLECT
 │   ├── FreeGameView.cs      transition, background sprite swap, top panel, TOTAL PRIZE
@@ -320,7 +387,7 @@ the project. Do this after every code change.
 | Layer | Files |
 |---|---|
 | **Model** | `Core/GameDataModels.cs` — wire DTOs, client `GameConfig`/`SpinResult`, and `InitDataConverter` |
-| **View** | `SlotView`, `UIManager`, `FreeGameView`, `FeaturePopupView`, `FramesView`, `PopupManager` |
+| **View** | `GridView` / `CellView`, `MeterView`, `SlotView` (AT), `UIManager`, `FreeGameView`, `FeaturePopupView`, `FramesView`, `PopupManager` |
 | **Controller** | `GameManager` |
 | **Transport edge** | `BackEnd/SocketIOManager.cs` |
 
@@ -336,7 +403,10 @@ Three rules hold the whole thing together:
 symbol outcome locally — every figure on screen comes from the server, already resolved. The one
 exception is the optimistic bet deduction at spin start, which the response's balance overwrites.
 For Diamond Crush this extends to the cascade: **every screen, group, explosion and meter step comes
-from the server** — the client never works out a match or a fall.
+from the server** — the client never decides a match or a fall. (The converter does read the
+falls off the server's data — which symbol moves from where to where — because the server sends
+the board, the destroyed cells and the refill but no list of moves; it can only reach the board the
+server sent, and is checked against it, §3.)
 
 **The callback convention**, used wherever a sequence takes time:
 
@@ -363,14 +433,18 @@ bugs in this codebase's history.
    namespace socket (`/playground`).
 
 This whole layer is **platform transport**, not game code — past conversions needed nothing here
-beyond `GenerateRandomMatrix` (the opening board) and the spin request.
+beyond `GenerateRandomMatrix` (the opening board) and the spin request. **Diamond Crush's opening
+board** (2026-12-09): `reelCount` × `rowCount` from the init, column-major (`[col][row]`); drawn from
+every symbol but the wilds and the Bonus (Premium10X allowed); each cell takes only a symbol that
+keeps its connected group under `minGroupSize`, so the idle board shows no match (checked on 20 000
+boards by a copy of the algorithm: largest group 3, a fitting symbol always found).
 
 ### Inbound events
 
 | Event | Payload | Handled by |
 |---|---|---|
 | `game:init` | `InitData` — bets, symbol table, features, balance, jackpot values | `OnInitReceived` → `InitDataConverter` → `GameManager.OnInitDataReceived` |
-| `result` | `ServerSpinResponse` — one spin | `OnResultReceived` → converter → `GameManager.OnSpinResultReceived` |
+| `result` | `ServerSpinResponse` — one spin | `OnResultReceived` → converter → `GameManager.OnSpinResultReceived`. Only messages with `"steps":` get through (Diamond Crush's results have no `id`; AT's filter wanted `"id":"ResultData"`, changed 2026-12-09) |
 | `balance:sync` | `{ balance }` | writes `playerData.balance`, refreshes the display |
 | `jackpot:sync` | `{ values }` | `UIManager.UpdateJackpotDisplay` — platform jackpot values |
 | `AnotherDevice` | — | popup; the session was taken over elsewhere |
@@ -391,7 +465,7 @@ client deliberately does not.)
 **Jackpot open** asks the platform to show its own jackpot overlay for a tier. A 1-second debounce is
 shared across all tiers, since only one overlay can be open.
 
-### `game:init` — Diamond Crush (captured 2026-12-04, not bound)
+### `game:init` — Diamond Crush (captured 2026-12-04, bound 2026-12-09)
 
 Sent as a JSON string, `id: "initData"`. Every key, as sent:
 
@@ -441,20 +515,34 @@ jackpotData.values            { miniJackpot, minorJackpot, majorJackpot, grandJa
 - **Not sent** (AT sent them): `lines`, `creditDivisor`, `features.scatter` / `wild`, any `group`,
   `minMatch` or paytable.
 
-**What today's (AT) converter makes of it** — it would load, but every game figure would be wrong:
-- `reelCount` 5 and `rowCount` 3 (it derives columns from `lines`, which is missing; rows are fixed at
-  3) — so the opening board (`GenerateRandomMatrix`) and the reels stay 5 × 3.
-- No `creditDivisor` → it logs and assumes **total bet = bet × 50** — the bet display would show 25.00
-  at the lowest bet.
-- `totalLines` 1 → `waysCount` 1, shown on the line-count label.
-- No `group` → every symbol is logged as an unrecognised group; no Wild and no scatter are found
-  (`wildSymbolId` / `scatterSymbolId` stay -1). No paytable → every symbol's `multipliers` is empty.
-- No `features.scatter` / `wild`, and none of AT's `freeGames` fields → errors logged, the free-games
-  counts read 0.
-- `features.meter`, `wilds`, `wildPairs`, `watermarks`, `maxCascades`, `minGroupSize` and the new
-  `freeGames` fields are ignored (no models for them).
+**How it is bound** (`InitDataConverter.ConvertToGameConfig` → `GameConfig`, 2026-12-09). Checked
+by running the converter on an init rebuilt from the config and the key list above (no raw init was
+kept): every value came out as above, and no error was logged.
+- `matrix.x` / `y` → `reelCount` (the columns; AT's name, kept while AT's views read it) / `rowCount`;
+  a missing one logs and assumes 6. `activeLine` (the bet multiplier) is **1**; `totalLines` →
+  `waysCount` (1, the line-count label).
+- The symbol table → `symbols` (`id`, `name`, `type` as the `SymbolType` enum, `payMultiplier`,
+  `description`; `isWild` for the four wilds, `isScatter` for the Bonus; `multipliers` empty). Roles
+  come from `type`: `bonusSymbolId`, `premiumSymbolId`, and one `WildConfig` per wild (`WildKind`,
+  id, `pattern` and the Persisting Wild's three flags from `features.wilds.types`, whose ids are only
+  cross-checked). An unknown type, or a second symbol of one role, is logged.
+- `features.meter` → `meterSections` (slices, `valueMultiplier`, `displayValueAtReferenceBet`) and
+  `meterReferenceBet`; a `valueBase` other than `"totalBet"` is logged. `landingReels` →
+  `wildLandingColumns`; `maxCascades`, `minGroupSize` as sent.
+- `wildPairs` → `wildPairsEnabled`, `wildPairCombos` (`wildA`, `wildB`, `WatermarkColour`,
+  `areaFrom`); `watermarks` → one `WatermarkConfig` per colour. `ParseWildKind` /
+  `ParseWatermarkColour` read the names, for the result too.
+- `freeGames` → `freeGamesEnabled`, `freeGamesMinBonus`, `freeGamesAwards` (Bonus count → games),
+  `freeGamesExtraAbove` / `freeGamesExtraPerBonus`; its `bonusSymbolId` is only cross-checked.
+- **(AT) fields kept for AT's code until ToDo item 11**, set so that code stays idle:
+  `wildSymbolId` -1, `freeSpinsSymbolId` -1 (no BlueOrb anticipation or loops), the wild-reel lists
+  and `freeGamesExcludedSymbolIds` empty, `paylines` empty. (AT's `scatterSymbolId` is gone: only
+  the opening board read it.)
+- **What still breaks:** AT's reels are 5 × 3 in the scene, so `SlotView.SetInitialMatrix` refuses
+  the 6 × 6 opening board and the reels keep the scene's symbols (accepted by the owner until the
+  board is ported).
 
-### `result` — Diamond Crush (eight mock spins captured 2026-12-04 / 07, not bound)
+### `result` — Diamond Crush (eight mock spins captured 2026-12-04 / 07, bound 2026-12-09)
 
 All at bet index 0 (bet 0.5), from the backend's mock client, which also sends `"spins": 100` in the
 request (this client won't). Spins 1–4 (2026-12-04, normal weights) — spins 2–4 back to back:
@@ -612,40 +700,55 @@ win            sectionValue × multiplier
 - **Free games need no flag in the request**: the log's client sent the same `SPIN` / `betIndex` 0
   for the free games, and after the trigger the server answered each one with a free game.
 
-**What today's (AT) converter makes of it:** `ConvertMatrixToColumns` reads only the top-left 3 rows ×
-5 columns of the **first** screen (the config says 5 × 3, §3 init); there is no `waysWins`, so no
-wins are animated; `grandTotalWin` (0.54 on spin 1) still reaches the win box and the balance is
-right. The steps, groups, explosions and meter are ignored.
+**How it is bound** (`InitDataConverter.ConvertServerResponseToSpinResult` → `SpinResult`,
+2026-12-09). Built like Sweet Bonanza's `RoundResult` / `TumbleStep`, with SBZ's names where the
+meaning is the same (owner), and kept in AT's `SpinResult` so the shell that reads it (balance, win
+box, free-games plumbing) keeps working (owner):
+- **Boards are `int[col, row]`, row 0 at the TOP** — numbered as the server numbers them (owner,
+  2026-12-09; SBZ numbers from the bottom). `GridPosition` (`Column`, `Row`) the same. A missing or
+  unreadable cell is logged and reads -1.
+- **`SpinResult`:** `winAmount` (= `grandTotalWin`), `playerData.balance`, `totalBet`, `meterBet`,
+  `isFreeGame`, `netReturnRatio`, `cascades`, `maxCascadesReached`, `meterSlicesLit` /
+  `meterSectionIndex`, `bonusDestroyed`; `InitialMatrix` (the first screen) and `TumbleSteps`.
+- **`TumbleStep`** (one screen): `MatrixBefore`; `ActiveWatermarks` / `NewWatermarks`
+  (`WatermarkCell`: position + colours); `Groups` (`MatchGroup`); `ActivatedWilds` (`WildCell`:
+  position, id, `WildKind`); `WildPairs` (left, right, `MakesPersisting`, or the watermark colour and
+  area); `Explosions` (every one, its pattern and the cells it destroyed, and `PayPhaseIndex` — -1
+  for one that destroyed nothing); `PayPhases` (kind `Groups` / `Watermark` / `Explosion`, the
+  `DestroyedCell`s in pay order, win, meter after, and the wild + pattern for an explosion);
+  `ExplodedPositions` (every destroyed cell, pay order); `TransformedToPersisting`;
+  `BonusDestroyed`, `StepWinAmount`, `MeterSlicesAfter`; `MatrixAfter` (null on the last step) and
+  **`FallingSymbols` / `NewSpawns`**.
+- **`DestroyedCell`:** position, id, `DestroyCause`, watermark colours, multiplier, `PaysOnMeter`,
+  meter slice, section, section value and win — all the server's.
+- **The falls** are read off the data: per column, the destroyed cells go, the survivors drop to the
+  bottom in order (a wild in `TransformedToPersisting` arrives as the Persisting Wild), `refill[col]`
+  fills the top. The rebuilt board is compared with `matrixAfterCascade`, which stays the board
+  shown; a difference, or a refill of the wrong length, is logged.
+- **`freeGames`** → `FreeGamesData`: `triggered`, `awarded`, `inFreeGames`, `remaining`, `total`,
+  `played`, `totalWin` (= `totalFreeGamesWin`); for AT's code, `isCompleted` = the block is there
+  and `inFreeGames` is false, `totalAwarded` = `total`, and no frames.
+- **(AT) kept until ToDo item 11:** `resultMatrix` = the END board as `[col][row]` lists (what AT's
+  reels land on), `lineWinAmount` = `payload.winAmount`, `winLines` empty.
+- **Not bound:** each step's flattened `destroyed` (it repeats the pay steps' cells).
+- **Checked** by running the converter on all 23 results of log 2 and comparing its output with
+  the raw JSON by script: 248 screens, 4 900 cells, 829 explosions, 97 pairs, every free-games block
+  and balance — no difference, and no error logged. Replaying the 1 532 falls and 4 882 new symbols
+  rebuilds every `matrixAfterCascade`. **The 27 explosions without a pay step** all destroy nothing:
+  22 are same-type pairs turning into Persisting Wilds, 5 Persisting Wilds with nothing around them.
+- **The log:** one line per result (`SocketIOManager.DescribeResult`), e.g. `Result received
+  (14150 chars): free game, bet 0, 2 screens, meter 25, Bonus 2, win 0.86, balance 21732.88 | free
+  games: 9 of 10 left, round win 0.86`. A result that fails to parse logs its first 300 characters.
 
 **Not seen yet:** `paysOnMeter` false and a wild leaving without exploding (perhaps never happen),
 a Persisting Wild hit by another wild's explosion, a bet other than 0.5 (`meterBet` should follow
 it), and a `game:init` sent mid-round (does it carry the round's state?).
 
-### (AT) What the code binds today
+### What the code binds today
 
-`GameDataModels.cs` still binds Aladdin's Treasure's messages. In short, so the converter can be
-read:
-
-- **`game:init`** → `InitDataConverter.ConvertToGameConfig` → `GameConfig`:
-  - `gameData.bets` (the bet levels); `gameData.creditDivisor` (50) → **`activeLine`, the bet
-    multiplier** — `GetTotalPay()` is bet × this; `gameData.totalLines` (243) → `waysCount`, shown
-    by the line-count label; `gameData.lines` (empty) → `paylines`; `reelCount` falls back to 5.
-  - `uiData.paylines.symbols[]` — the **symbol table** (`id`, `name`, `group`, `payouts` keyed by
-    match count, or the older `payout` array). It becomes each symbol's `multipliers`, descending
-    from 5-of-a-kind. **Special symbols are found by `group`** (`"wild"`, `"scatter"`), never by name.
-  - `features.scatter` / `wild` / `freeGames` → the scatter id and trigger count, the Wild's reels per
-    mode, the free games' counts and the frames' values.
-  - `player.balance`.
-- **`result`** → `ConvertServerResponseToSpinResult` → `SpinResult`:
-  - `matrix` arrives **row-major** (3 rows × 5 cols) and is **transposed to column-major**
-    (`resultMatrix[reel][row]`), because the view draws per reel.
-  - `payload.grandTotalWin` → `winAmount`, **the** figure to show; `payload.winAmount` →
-    `lineWinAmount`.
-  - `payload.waysWins[]` → `winLines`, one `WinLine` per winning symbol (`lineId` -1, every matched
-    cell as a flat index, `matchCount`, `waysCount`, `winAmount` = `winInCash`).
-  - `payload.freeGames` → `freeGames` (`FreeGamesData`): trigger, remaining, frames, frame changes,
-    Orange hits, end prizes. Absent on an ordinary base spin.
-  - `player.balance`.
+`GameDataModels.cs` binds Diamond Crush's `game:init` and `result` (above); `player.balance` →
+`PlayerData`. Nothing of Aladdin's Treasure's messages is left but the `SpinResult` / `GameConfig` /
+`FreeGamesData` fields AT's code still reads, marked (AT).
 
 **Kept as rules, whatever the game:** the server's total is authoritative — **never sum anything**;
 identify specials by a stable field, not a name; a missing feature id logs and reads -1.
@@ -654,30 +757,34 @@ identify specials by a stable field, not a name; a missing feature id logs and r
 
 ## 4. The round lifecycle
 
-This is the spine of the game. Everything else hangs off it. Today it is AT's reel round; the
-cascade will need its own step between the board landing and the win (see the note after the
-diagram).
+This is the spine of the game. Everything else hangs off it. **Since 2026-12-09 it is Diamond
+Crush's** (ToDo item 7): no reels spin — as in Sweet Bonanza, nothing moves until the result is in,
+then the old board drops out, the first screen drops in, and every screen plays in turn. The shell
+around it (buttons, autoplay, the big win, the free-games plumbing) is AT's.
 
 ```
 UIManager button press
   └─ GameManager.RequestSpin()          guards: state == Idle, connected, balance
      └─ StartSpin()                     state = Spinning; deduct bet; UIManager.OnSpinStarted()
-        ├─ SlotView.StartSpin()         reels start; DisableAllOverlays(); clears lastWinLines
+        ├─ GridView.ResetSlamStop(), MeterView.ResetSlamStop()
         ├─ SocketIOManager.SendSpinRequest(betIndex)
         └─ SpinRoutine()                coroutine
-             ├─ wait GetSpinDuration()          speed-dependent; a Stop press cuts it short
              ├─ wait until lastResult != null   the response can arrive at any time
              ├─ state = Stopping
-             ├─ SlotView.QuickStop(matrix, cb)  Quick Spin, or the player pressed Stop
-             └─ SlotView.StopSpin(matrix, cb)   normal: staggered stops + scatter anticipation
-                  └─ per reel: write symbols, land, reel-stop cue, scatter landing cue
-  └─ OnReelsStoppedComplete()           stop the spin loop sound; take the server's balance
+             ├─ a Stop pressed while waiting → GridView / MeterView.RequestSlamStop()
+             ├─ MeterView.ResetMeter(); ShowSectionValues(meterBet)   the meter empty again
+             ├─ GridView.PlayInitialDropSequence(InitialMatrix)   old board out, first screen in
+             ├─ per TumbleStep: GridView.PlayTumbleStepSequence(step, OnPayPhaseDestroyed)
+             │    └─ each pay phase (pulse, its win, burst → MeterView.LightTo(meterSlicesAfter))
+             │       → Persisting Wilds → fall and refill
+             └─ MeterView.ShowLit(the result's meter.slicesLit)
+  └─ OnBoardSettled()                   stop the spin loop sound; take the server's balance
      └─ PresentSpinOutcome()
           ├─ (AT) in the free games: PlayFreeGame() — then the next game or PlayFreeGamesEnd()
           ├─ (AT) a free-games trigger: PlayFreeGamesTrigger() — takes the game over until COLLECT
-          ├─ win:    UIManager.OnSpinStopping/OnSpinCompleted, then
-          │          SlotView.ShowWinLineAnimation(winLines, winAmount, OnWinAnimationComplete)
-          └─ no win: ShowWinLineAnimation(null, 0, ...) — the view is still told, it owns the dim
+          ├─ win:    the win box gets grandTotalWin (UIManager.OnSpinStopping / OnSpinCompleted);
+          │          a big win (win / bet ≥ the threshold) opens the popup
+          └─ no win: UIManager.OnSpinStopping
   └─ OnWinAnimationComplete() → ProcessSpecialFeaturesAfterWin()
        ├─ wait out any big-win popup
        └─ ResumeAfterSpecialFeature() → DelayBeforeNextRound() → ProcessSpinResult()
@@ -685,19 +792,35 @@ UIManager button press
        └─ autoplay              → next round, or StopAutoPlay()
 ```
 
+**Speeds and STOP:** the board has Sweet Bonanza's two paces — normal, and quick for both Turbo and
+Quick Spin (`IsQuickBoard`; set on the init and on every speed change). STOP, while waiting
+(`Spinning`) or while the board plays (`Stopping`), slams the board: every animation jumps to its
+end and the waits shorten; a press before the result is applied as the board starts. With autoplay
+on, STOP stops autoplay instead (as before). AT's spin durations (`normalSpinDuration`,
+`turboSpinDuration`, `quickSpinCycleDuration`), the minimum spin time and the 0.5 s Stop hold are
+gone — there are no reels to keep turning.
+
+**The win box** shows the server's `grandTotalWin` once every screen has played; nothing is summed
+on the way. (Sweet Bonanza counts a running total up during the screens by adding the steps' wins —
+not done here: "never sum". Whether Diamond Crush should show a running figure, and from which
+server number, is open.)
+
 **Where things hook in:**
-- **Anything that alters the board** before the win is presented goes between the reels landing and
-  `PresentSpinOutcome`, calling it from its own completion. **The cascade belongs here**: land the
-  first screen (the result's top-level `matrix` = `steps[0].matrix`), then play each step the server
-  sent (groups, pay steps lighting the meter, explosions, fall, `refill`), each reporting completion,
-  and only then present the outcome. The board left on screen is the last step's `matrix`.
+- **Anything that alters the board** before the outcome is presented goes in `SpinRoutine` after the
+  screens, before `OnBoardSettled`. The wilds' / watermarks' effects (item 9) play inside the
+  screens, in `GridView`; the meter follows each pay phase through `GridView`'s callback (§5).
 - **A feature that takes the game over** (AT's trigger) does it once with `BeginFeatureSession`:
   ShowingWin, autoplay parked, buttons locked, Spin greyed, and the spin closed out — `lastResult`
   nulled, so START's `StartSpin` can't hand it to `ProcessSpinResult`. It hands the game back at its
   end.
-- **(AT) Each free game** is played from `PresentSpinOutcome` by `PlayFreeGame`, which itself
-  requests the next game — the free games never go through `OnWinAnimationComplete` /
-  `ProcessSpinResult`. The round ends on the server's flag, never on a count.
+- **(AT) Each free game** plays its board like any game, then is presented from `PresentSpinOutcome`
+  by `PlayFreeGame`, which itself requests the next game — the free games never go through
+  `OnWinAnimationComplete` / `ProcessSpinResult`. The round ends on the server's flag, never on a
+  count. Its presentation is still AT's (frames, orbs, the trigger board put back on `SlotView`) —
+  Diamond Crush's is ToDo item 10.
+- **Checked** (without Unity) by replaying what `GridView` does to its cells over all 23 games of
+  log 2: 248 screens, 1 042 pay phases — every cell a phase pulses or destroys is on the board, every
+  fall starts from a cell, no refill lands on one, and the board after each screen is the server's.
 
 **`GameState`** (`Initializing` until the init arrives, then `Idle`, `Spinning`, `Stopping`,
 `ShowingWin`): every entry point — spin, bet change, autoplay start, hold-for-autoplay — refuses
@@ -706,7 +829,181 @@ end.
 
 ---
 
-## 5. SlotView — the board
+## 5. The board
+
+### `GridView` / `CellView` — Diamond Crush's board (owner's fixed layout, 2026-12-10)
+
+`Managers/GridView.cs` and `Managers/CellView.cs`, driven by `GameManager` (§4). First ported from
+Sweet Bonanza (2026-12-09); reworked the next day to the owner's layout — **a fixed set of items
+placed in the scene and wired by hand, with a separate animation layer**, as Aladdin's Treasure is
+built. Nothing is created at runtime but the watermark images. **The scene's board was built and
+wired on 2026-12-15** with `Tools > SL-DCR > Board Setup` (`Scripts/Editor/BoardSetup.cs`, local:
+`Scripts/Editor` is gitignored), placed from the owner's mock (`ToDo.md`, "Scene / editor changes").
+
+**The pieces:**
+- **The board:** per column (`boardColumns`), its **visible items** — plain `Image`s, one per row,
+  top row first — and its **buffer** (at least as many as the rows; more makes the spin's result
+  travel further). **Where the owner places the visible items is where the rows are**; the code
+  reads those places at load and stacks the buffer above the column at the same spacing. A
+  column's items share one parent, under a `RectMask2D` over the board window.
+- **The animation layer:** one `CellView` slot per cell (`animationColumns`, top row first), above
+  the board and outside its mask. **Every symbol animation plays on a slot** — the pulse, the win
+  amount, ×10 / ×100, a wild's blast, the burst, the Persisting Wild's turn — with the board item
+  underneath hidden. A slot is placed over its cell when it shows. Win animation: **Spine first**
+  (`symbolSpines`, an optional `Spine` child on the slot), **then frames** (`symbolWinFrames`),
+  **then the still sprite** — both paths kept (owner), though Diamond Crush plans no Spine.
+- **The watermark layer** under the board: one image per cell and colour, made at runtime.
+- **The size comes from the init.** `Configure` checks the wiring against it — 6 columns, each with
+  6 visible items, a buffer of at least 6 and 6 slots, the items under one parent, the cells top
+  first — and if anything is off it logs every problem in one error and **no board plays**.
+
+**The spin (`BeginSpin`, as SPIN is pressed — before the result):** every column streams down
+(left to right, `columnStartStagger`, up to `spinSpeed` over `spinAccelerationTime`); an item that
+leaves the bottom comes back in at the top carrying **filler** (any symbol but the wilds and the
+Bonus, as the opening board). **`PlayInitialDropSequence` lands the result** once it is in: after
+`minimumSpinTime`, column by column (`columnStaggerDelay`), the column's next items to come in at the
+top take the result's symbols, bottom row first; when all six are in, the column eases into place
+from its spinning speed (`Ease.OutQuad`), the filler below going out under the board. The landed
+items are the board; the rest go back to the buffer. **Symbols only change out of sight.** STOP
+before the result: the columns land at once when it comes; while landing: at once.
+
+**A screen (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) — as the code plays it today; the owner's
+target look differs (next section):**
+1. the screen's **active watermarks** show (they came on at the end of the screen before);
+2. **each pay phase in turn**, on the slots: the groups (every group cell, wilds included), the Pink
+   watermark, each explosion (its wild and cells) pulse, the phase's win over its middle cell, the
+   server's ×10 / ×100 on the cells that pay it (`DestroyedCell.Multiplier`), an explosion's wild's
+   **blast** (`wildBlastFrames`, optional); the cells that stay go back to the board; the phase's
+   cells **burst** and their items go back to the column's buffer; `onPhaseDestroyed` is told (the
+   meter, §"MeterView");
+3. **explosions that destroyed nothing** (no pay phase): the wild pulses and blasts;
+4. the same-type pairs' wilds **turn into the Persisting Wild** in place (`persistingTransformDuration`);
+5. the watermarks swap: this screen's go, **the ones its pairs made come on** (`NewWatermarks`) and
+   stay through the fall — whatever lands on those cells gets them;
+6. **the fall and refill**: the survivors fall to their new rows (`FallingSymbols`) and the refill
+   comes in from buffer items stacked straight above the column (`NewSpawns`), with a gravity ease
+   and a small squash. **`fallStyle`** (owner to choose): **Together** — one block per column, the
+   usual cascade — or **Survivors First** — the survivors land, then the refill comes in. The last
+   screen has no fall (and its watermarks go). After a fall the board is checked against the
+   server's `matrixAfterCascade`; a difference is logged once.
+
+**Speeds and STOP:** two paces (`SetQuickSpinMode`, Turbo and Quick Spin alike): the spin's speed and
+minimum time have their own quick values; the other timings are overwritten with constants (Sweet
+Bonanza's way, kept). STOP slams: landings finish at once, every animation jumps to its end, the waits
+shorten.
+
+**Sound:** `PlayReelStop` as each column lands and after each fall, `StopSpinLoop` with the last
+column, `PlayWinPresentationStart` per pay phase. No symbol-pop sound yet.
+
+**Checked** (without Unity) over log 2's 23 games, with buffers of 6, 7, 10 and 16 and random frame
+times: no symbol ever changes in sight, every landing ends on the server's board with no filler
+showing, no column runs out of buffer or loses an item, and all 2 976 screens' falls end as the
+server's board. Earlier checks (pay phases, watermarks, ×10 / ×100, empty explosions, Persisting
+turns) still hold: the screen's order is unchanged.
+
+**Wiring (owner, rules 1 and 3)** — the scene list in `ToDo.md` ("Scene / editor changes").
+
+### How a screen should look — the owner's description (2026-12-19; not built yet)
+
+**The sequence, on every screen that destroys something:**
+1. **The groups glow, one group at a time.** The glow is a frame animation played with
+   `Helper/ImageAnimation.cs` (owner).
+2. **Then every group's symbols burst together.**
+3. **The total for those bursts pops up over the board's centre**, where the win announcement shows.
+4. **Then the wilds burst, one after another**, each with its own behaviour (below). **A wild and its
+   pattern burst at the same time** (owner: "I think").
+5. **While a wild waits for its turn, it keeps animating — shaking.** The shake is done in code (a
+   tween on its slot), not art (owner: "might have to be done in Unity").
+
+**Each wild's burst:**
+
+| Wild | Destroys | How it looks |
+|---|---|---|
+| **Unstable (pink)** | the 8 around it — up, down, left, right and the diagonals, one cell out | **all at the same time** |
+| **Shattering (blue)** | its whole row and column | **the burst spreads outward from the wild**: the nearest cells first, the farthest last — each step out starts **about 0.2 s** after the one before |
+| **Shocking (green)** | its diagonals in all 4 directions, to the board's edge (2 directions from an edge, 1 from a corner) | **green lightning** runs out along every diagonal and covers each gem it will break; **then they all burst together** |
+
+**A wild pair — the Pink watermark, as seen in the reference video (owner, 2026-12-19):**
+1. **At the start of the screen**, a pink (Unstable) and a blue (Shattering) wild side by side get an
+   **"EXPLODE" tile over both of them**, and **the pink wild gets a pink box behind it**.
+2. Then the usual sequence: the groups glow one by one and burst together; then the wilds, one after
+   another (the video: the green wild, then the pink, then the blue).
+3. **When the pink wild bursts, every cell around it gets a pink box with a bomb image** (the rules
+   page's Pink tile, `Wilds/bombArtboard 1400.png`). Then the blue wild bursts its row and column.
+4. **At the end of the screen the numbers fade away, the bombs with them — the pink boxes stay**, and
+   the cascade falls through them.
+5. **On the next screen, the gems in the pink boxes burst too; then their numbers and the boxes fade
+   away.**
+
+So the watermark shows **as the pink wild bursts**, not after the screen's pay steps as the code does
+today, and the pair is marked from the screen's start. In the data: the pair is in the screen's
+`WildPairs` (left / right wild, `watermark` "pink", its `area` — the Unstable's cell and the 8 around
+it); the boxes are the next screen's `ActiveWatermarks`; their gems are that screen's Pink pay step,
+which the server pays **after the groups and before any wild** (every screen in log 2). The other
+two watermarks are not seen yet; by the rules page's tiles they would read "WILD" (Green) and "10X"
+(Blue) — unconfirmed.
+
+**How it maps onto the data** (checked on log 2's 248 screens):
+- **A screen pays in a fixed order:** one pay step for **all** its groups (`PayPhaseKind.Groups`), then
+  at most one for the Pink watermark, then **one per wild** (`Explosion`), in the server's order. So
+  the groups' burst is one pay step, and **its `Win` is the total to pop up** — the server's figure,
+  nothing summed.
+- **"One group at a time"** comes from `TumbleStep.Groups`, in the server's order, each with its
+  cells; a wild in a group is in its cells (it glows with the group, then waits and shakes).
+- **A wild's pay step** holds the wild itself (cause `wildSpent`, first) and the cells its pattern
+  destroys (`WildExplosion.Destroyed`). The Shattering spread can be timed by each cell's distance
+  from the wild; the Shocking lightning runs from the wild to the board's edge along each diagonal.
+- **The meter** lights as cells burst (the pay step's `MeterSlicesAfter`): for the groups all at once,
+  for a spreading burst as it spreads.
+
+**What the code does today, against this:** each pay phase pulses all its cells at once — **every
+group together**, not one at a time — with a scale pulse (no glow art: `symbolWinFrames` is empty),
+the phase's win over its middle cell, then all the phase's cells burst together; a wild's blast is an
+optional frame sequence on its own cell (`wildBlastFrames`), so **no spread and no lightning**; **no
+shake** while waiting. Reworking step 2 of "A screen" above is `ToDo.md` item 9d.
+
+**Decided (owner, 2026-12-19):** the total over the board's centre, like the win announcement; the
+wilds one after another; a wild and its pattern together; the blue spread ~0.2 s per step; the glow
+played with `ImageAnimation` (a protected script — used, not changed).
+**Open (owner):** how long the total stays; whether each wild's burst shows its own total (owner:
+not seen yet — ask again later); how the Pink watermark's destructions look (its own pay step,
+between the groups and the wilds — the server's order on every screen, and the rules page: "after
+Matching Groups have been destroyed" — now seen, above; what the "numbers" are: each burst gem's
+value on its cell, or totals); the Green and Blue pairs' tiles and marks (not seen); the Persisting Wild's burst (it has the Unstable pattern —
+the pink look?); the glow's frames — one sequence per symbol, or one glow over any symbol. **Art:**
+the glow, the burst (`glassEffectFrames`), the green lightning.
+
+### `MeterView` — the Pay Per Symbol meter (2026-12-10)
+
+`Managers/MeterView.cs`, driven by `GameManager` (§4). The rules it shows are in "The Pay Per Symbol
+meter" (top of this file). **The scene has no meter until the owner builds and wires one** (below).
+
+- **12 sections, bottom first**, each a `SectionSlot`: a **Filled** image (its fill = the share of
+  the section's slices lit) and an optional value label. The section sizes come from the init
+  (`Configure`); a wired count that differs from the init's is logged.
+- **The slices are the server's**: as each pay phase's cells burst, `GridView` calls back
+  (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) and the meter lights up to that phase's
+  `meterSlicesAfter`, one slice at a time — `sliceInterval` apart, spread over at most
+  `maxLightDuration` (`maxLightDurationQuick` at the quick pace) so it keeps up with the burst. Once
+  the board settles it is set to the result's `meter.slicesLit`. It never counts slices itself.
+- **Empty every game** (`ResetMeter` as the new board drops in), free games included. Past the last
+  slice (204) every section stays full.
+- **STOP** lights the rest at once (`RequestSlamStop`, as the board).
+- **The labels** (`valueDisplay`, an Inspector choice until the owner decides — ToDo "Rules to
+  settle"): `AtReferenceBet` shows the server's `displayValueAtReferenceBet` (the value at bet 1);
+  `AtCurrentBet` shows `valueMultiplier` × the bet — the bet chosen while idle, the result's
+  `meterBet` during a game (in the free games, the triggering game's bet). Money format "0.00", or
+  the sprite digits when the label has a sprite asset. At small bets the bottom sections' cash is
+  under 0.01 and shows as 0.00 (`AtCurrentBet` only).
+- **Checked** (without Unity) over log 2's 23 games and 1 042 pay phases: the meter only ever
+  climbs, each screen's and each game's end match the server's figures, and the top lit section is
+  the result's `sectionIndex` every time (up to slice 741).
+
+**Wiring (owner, rules 1 and 3):** a `MeterView` in the scene with its 12 `sections` (bottom first:
+the Filled image — vertical, origin bottom — and the value label), `valueDisplay`, and
+`GameManager.meterView`.
+
+### `SlotView` — (AT) the reel board
 
 The biggest file, and the one most specific to "this is a reel slot". **Most of it is AT's 5 × 3 reel
 board and will be reworked for a 6 × 6 cascading grid.** Its *shape* is worth keeping: one view owning
@@ -806,15 +1103,17 @@ it again, which reads as a flicker. A cascade that dims between steps will need 
 
 ## 6. The features
 
-**Diamond Crush's only feature is free games** (rules above). Nothing is built. Its `freeGames`
+**Diamond Crush's only feature is free games** (rules above). Nothing is built; **how it looks
+(the owner's description, 2026-12-19), the data for each moment and the open questions are in
+`FreeGames.md`**. Its `freeGames`
 block (§3) is smaller than AT's and differently named (`total`, `played`, `remaining`,
-`totalFreeGamesWin`; no frames, no `isCompleted` — the round ends when `inFreeGames` turns false),
-so `FreeGamesData` will need remapping.
+`totalFreeGamesWin`; no frames, no `isCompleted` — the round ends when `inFreeGames` turns false);
+`FreeGamesData` is remapped to it (2026-12-09, §3).
 Like AT, the server credits each free game's win at once (the log), so the balance hold below
 still applies.
 
 **(AT) What the code has today: Aladdin's Treasure's Free Games Bonus**, built and wired, never
-play-tested end to end. Its spec doc (`ATFreeGamesBonus.md`) is being retired; what the code does, so
+play-tested end to end. Its spec doc (`ATFreeGamesBonus.md`) has been deleted; what the code does, so
 it can be reused or removed:
 
 | Part | Where | What |
@@ -866,8 +1165,9 @@ at 0.5, so `UIManager` sets the track back to 1 after each `Play()`. With `bigWi
 popup keeps its old scale-in look and `uwpAutoCloseDelay`. (AT: never on the trigger spin; at most one
 per free game.)
 
-**The bet display shows the TOTAL bet** — `GetTotalPay()`, bet × `activeLine`. **The line-count
-label shows `waysCount`** (`UpdateLineCountDisplay`) — AT's 243; Diamond Crush has no such number.
+**The bet display shows the TOTAL bet** — `GetTotalPay()`, bet × `activeLine` (1 in Diamond Crush).
+**The line-count label shows `waysCount`** (`UpdateLineCountDisplay`) — the init's `totalLines`, 1;
+Diamond Crush has no such number.
 
 **`GetDisplayWin`** is the one place the win box reads its figure, and the hook for a feature that
 owns its own payout: in the free games it returns the round's running total. The balance has the
@@ -959,7 +1259,7 @@ shows symbol 0.
 **Comments explain WHY.** The codebase is heavily commented with the reasoning behind non-obvious
 choices, especially the ones that were got wrong once. Keep it up. When removing a feature,
 **rewrite** a comment that cites it rather than deleting the lesson with it. Many comments still cite
-`ATFreeGamesBonus.md` sections; that doc is being retired, so rewrite those as the code is converted.
+`ATFreeGamesBonus.md` sections; that doc has been deleted, so rewrite those as the code is converted.
 
 **Names follow the game.** Paths, menus and identifiers use `SL-DCR` / Diamond Crush as they are
 touched; `SL-AT` names are renamed when the code around them changes, not in a sweep.
@@ -1050,19 +1350,18 @@ layout and silently stopped matching when the project moved — if folders move 
 
 Names from older games that the code still uses. Rename them as the code around them is converted.
 
-- **`activeLine`** holds the bet multiplier, not a line count (AT: `creditDivisor`, 50).
-  `waysCount` is AT's 243.
+- **`activeLine`** holds the bet multiplier, not a line count (1 in Diamond Crush; AT: `creditDivisor`,
+  50). `waysCount` holds `totalLines` (1; AT's 243). **`reelCount`** holds the board's columns.
 - **`WinLine`, `winLines`, `ShowWinLineAnimation`, the "line walk"** — payline names for AT's ways
   wins, one per winning symbol. `WinLine.lineId` is always -1; `GameConfig.paylines` is empty;
   `paylineImage` / `paylineSprites` are never shown.
-- **`freeSpins…` names** (`isInFreeSpins`, `freeSpinsRoundWin`, `GameConfig.freeSpinsSymbolId`,
-  `freeSpinsCount`, …) hold the free games' values; the names are Wild Jokers'.
+- **`freeSpins…` names** (`isInFreeSpins`, `freeSpinsRoundWin`, …) hold the free games' values; the
+  names are Wild Jokers'. (`GameConfig.freeSpinsSymbolId` is AT's and stays -1.)
 - **`uiData.paylines`** holds the symbol table, not paylines.
 - **"Reels"** throughout `SlotView` — Diamond Crush has columns that refill, not spinning reels.
 - **The jackpot button `MiiniButton`** has an extra "i". Harmless — the tier is set in the list.
 - **`SymbolInfoCard`'s scatter text** — "3 or more Bonus symbols trigger Free Games" — is Golden
   Dynasty's. Diamond Crush needs 4 destroyed Bonus.
-- **`scatterSymbolId`** resolves to AT's BlueOrb.
 - **"27 WAYS TO WIN"** on the info page and **the Rules / Guide panels and `Graphics/InfoSlides`** are
   older games' art and text.
 - **`AudioManager`'s header** reads "Audio Clips - Aladdin's Treasure".
@@ -1075,9 +1374,11 @@ Names from older games that the code still uses. Rename them as the code around 
 ## 12. Known problems — do not copy these into a new game
 
 - **A failed `result` (`success: false`)** is only logged, not surfaced, so the reels spin forever.
+  Known and deferred (owner, 2026-12-10; `ToDo.md`).
 - **The per-feature symbol ids come only from the init** (`features.<feature>.symbolId`). Don't
   hard-code them; a missing one logs an error and reads -1.
 - **AT's free games were never play-tested end to end**, nor was reconnecting mid-bonus handled.
+  The player leaving mid-game is known and deferred (owner, 2026-12-10; `ToDo.md`).
 - **Unused portrait UI** — `PortraitObj`, every paired call site and the portrait fields. Kept on
   purpose (owner).
 - **90 empty `ImageAnimation` components** on cell strips and reel icons that nothing uses.
@@ -1090,7 +1391,7 @@ Names from older games that the code still uses. Rename them as the code around 
 
 | Keep | Why |
 |---|---|
-| `SocketIOManager` + `JSFunctCalls` | connection, auth, ping/reconnect, popups, the emit format |
+| `SocketIOManager` + `JSFunctCalls` | connection, auth, ping/reconnect, popups, the emit format — except three agreed changes (ToDo: the result filter, the opening board, the log size) |
 | `GameDataModels`' converter shape | one seam where wire shapes change; views never see a backend revision |
 | `GameManager`'s spin lifecycle and state machine | §4 is the part you do not want to rewrite — the cascade slots into it |
 | `UIManager`'s button-mode machine, autoplay, speed, popups, jackpots, big win | one button, one router |
@@ -1099,13 +1400,69 @@ Names from older games that the code still uses. Rename them as the code around 
 
 **Expect to rework:**
 - `GameDataModels`' wire models — Diamond Crush's init and, above all, its multi-screen `result`.
-- `SlotView` — a 6 × 6 grid; symbols destroyed, falling and refilling instead of reels spinning and
-  stopping; the presentation of groups, wild explosions, watermarks and Persisting Wilds.
+- `SlotView` — replaced by a 6 × 6 grid ported from Sweet Bonanza (below); symbols destroyed,
+  falling and refilling instead of reels spinning and stopping; the presentation of groups, wild
+  explosions, watermarks and Persisting Wilds.
 - New presentation the base never had: **the meter** (slices lighting, section values, pay per
   symbol, possibly carried into the free games).
 - The symbol set (14 ids), the info page and paytable, the line-count label, the anticipation rule.
 - Remove what Diamond Crush doesn't have: AT's frames and orbs (`FramesView`), the ways-win walk,
   the BlueOrb rules.
+
+**The board code comes from Sweet Bonanza** (owner, 2026-12-09). The owner's cascading game
+`SlotBase-SweetBonanza` (`Assets/SL-SBZ/Scripts`, a separate project in the workspace) has a working
+cascade board; Diamond Crush ports its board instead of rebuilding `SlotView`. Read 2026-12-09:
+
+| SBZ part | What it does | For Diamond Crush |
+|---|---|---|
+| `GridView` | pooled `CellView`s on a column × row grid; the opening board; **the spin** (old board drops out, the new one drops in column by column); **a tumble step** (win pulse on the groups → explode → survivors fall → new symbols fall in from above); slam stop; clipping to the grid | **port** — the fall and refill carry over almost as is; the step needs DCR's phases (below) |
+| `CellView` | one symbol: setup, win pulse with a floating amount, explode with a burst, fall, drop-in, clear-out | **port** — needs states DCR has and SBZ doesn't (a watermark under the cell, turning into a Persisting Wild in place, a wild exploding) |
+| `ServerSpinResultConverter` → `RoundResult` / `TumbleStep` | turns SBZ's `tumbles` into steps: matrix before / after, wins, exploded cells, falls (worked out client-side), spawns | **the pattern, not the code** — DCR's `steps` are a different shape; bind them into a model built the same way, for the ported view |
+| `GameManager.PlayRoundSequence` | the round: drop → each tumble → bombs → big win → free spins | **the pattern** — the spin logic itself must change from a reel game's (owner): AT's `GameManager` spins and stops reels (§4); Diamond Crush's round is a board drop and then screens. The shell around it (buttons, autoplay, free-games plumbing) stays |
+| `MainView`, `UIManager`, `SocketBackendService`, its `SocketIOManager`, bombs, ante / buy | SBZ's own shell and features | **not ported** — DCR keeps AT's shell |
+
+**What a DCR step needs that SBZ's tumble doesn't have:** several pay phases on one screen, each
+destroying its own cells in order — the groups, then the Pink watermark, then each wild's explosion
+(the spent wild, then its pattern) — with **one meter slice lit per destroyed cell**; wilds activated
+but not destroyed with their group; wilds turning into Persisting Wilds **in place** (not removed,
+not refilled); watermarks on board positions for one screen; ×10 / ×100 per cell; a screen that
+destroys without a group; and, at the cascade limit, a last screen with no refill. SBZ's single
+"pulse every win, explode everything" step becomes "play each pay phase in turn"; its fall and
+refill stay.
+
+**Fit with this project's rules:** porting means **new script files** (e.g. a grid view and a cell
+view) and **a cell prefab wired in the scene** — the owner creates and wires them (§14 rules 1 and
+3). SBZ's code is already MVC with `internal` / `private` methods. Its dependencies must be swapped
+for this project's: its `AudioManager` calls, `SpriteTextUtility` (here `SpriteTextFormatter`), the
+static `GameConfig.COLUMNS` / `ROWS` and the `SymbolType` enum (here from the init).
+
+**SBZ issues found on reading** (2026-12-09). **Owner: leave them as they are — in SBZ and in the
+port — and fix them later.** The port changes only what Diamond Crush needs (sizes, symbols,
+dependencies). The owner's own known issue is visual: **when a spin lands, everything seems to
+disappear and then drop** — to be explained by the owner. Found on reading:
+- **The grid and symbols are compile-time:** `GameConfig.COLUMNS` 6 / `ROWS` 5, a `SymbolType`
+  enum, a hard-coded server-id switch (`MapServerSymbol`, throws on an unknown id), one sprite field
+  per symbol. DCR: sizes from the init, sprites as an array by symbol id.
+- **Free-spin awards guessed:** a retrigger is counted as `retriggers * 5`; 10 is a fallback in three
+  places (`TotalFreeSpinsAwarded`, `BeginFreeSpins`, `OpenBuyFeatureModal`).
+- **Balance:** `if (result.PlayerBalance > 0) … else balance += win` — a real balance of 0 is taken
+  as "missing" and the win is added locally. The free spins' total is summed on the client although
+  the server sends it.
+- **A late result is lost:** after the 15 s timeout the client refunds the bet locally and ignores
+  the result if it then arrives — the server has already charged and paid, so the balance is wrong
+  until the next sync.
+- **The opening board is a fixed matrix** with a scatter on it, set up twice (`GridView.Start` and
+  `GameManager.Start`; the second is a no-op).
+- **Dead demo data in the model:** `DefaultAvailableBets`, `DemoPayouts`, `GetPayoutMultiplier`
+  (no callers).
+- **Small:** the win amount floats over `Positions[Count / 2]`, not the group's centre; the status
+  line names only a step's first group; big-win thresholds (2×, 20×) are hard-coded; `AGENTS.md`
+  asks for UniTask but the code uses coroutines.
+- **The spin waits for the server:** nothing moves between the click and the result — the old board
+  only drops out once the result is in, so latency shows as a pause. DCR could start the drop-out on
+  the click and the drop-in on the result.
+- **Its socket filter** keeps only results with `"id":"spinResult"` or `"ResultData"` — it would drop
+  DCR's results too.
 
 **Lessons from earlier conversions:**
 - **Bind the backend first, from real captures.** Get the init and a spread of spin responses —
@@ -1153,9 +1510,10 @@ These come from the project owner and are not negotiable:
 | File | What it holds |
 |---|---|
 | `ToDo.md` | the live working list — what is done, open, blocked on the backend or art, and awaiting an owner decision. **Read this first** |
+| `FreeGames.md` | the free games: the owner's description of the look (the penguins flying to the Bonus tree, the start, the remaining board, "You Are Awesome!" and TAKE), the data for each moment, AT's reusable pieces, the open questions |
 | `SpriteGlyphTable.md` | how to turn a sheet of number images into a TMP Sprite Asset whose digits are evenly spaced, on one baseline and centred — the measuring script, the formulas, the Face Info, and AT's `AT-GoldText` as the worked example. Needed again for Diamond Crush's number fonts |
 | `Config/SL-DCR_config.json` | the backend's own **Diamond Crush** config — symbols, reel weights, meter, wilds, watermarks, cascade, pay order, free games. Reference only, never loaded; its shape differs from the wire `game:init` (§3), and it may not match what the server runs |
 
-`ATFreeGamesBonus.md` and `BonusFreeSpins.md` are Aladdin's Treasure / Wild Jokers docs, kept only
-until the owner deletes them; what still matters from them is in this file (§6). `ToDo.md` is the one
+`ATFreeGamesBonus.md` and `BonusFreeSpins.md` (Aladdin's Treasure / Wild Jokers docs) have been
+deleted; what still mattered from them is in this file (§6). `ToDo.md` is the one
 kept most current. If this document and `ToDo.md` disagree, trust `ToDo.md`.
