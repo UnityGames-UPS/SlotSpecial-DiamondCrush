@@ -2,8 +2,9 @@
 
 The free games feature: how it plays (the rules), how it looks (the owner's description,
 2026-12-19), what the server sends for each moment, and what Aladdin's Treasure's code already has.
-**Nothing is built yet.** The base game comes first (owner); this is `ToDo.md` item 10, and the Bonus
-tree is item 9c. The rules in full, with the captures that confirm them, are in `GameExplanation.md`
+**The data is bound; nothing on screen is built.** A trigger today runs Aladdin's Treasure's flow,
+which doesn't fit (below, and `ToDo.md`, "The free games" → "Where it stands"). The base game comes
+first (owner). The rules in full, with the captures that confirm them, are in `GameExplanation.md`
 ("The game" → "Free games", and "The rules page").
 
 ---
@@ -117,6 +118,12 @@ the full map. For Diamond Crush:
 | "N FREE SPINS REMAINING" | `FreeGameView`'s top panel (REMAINING / LAST SPIN / FEATURE COMPLETE) | moves to the board on the left |
 | The win box's count-up | `UIManager.CountWinDisplay` | as is |
 | — | `FramesView`, the orbs, the end prizes | **no Diamond Crush counterpart** |
+
+**What doesn't fit in AT's flow** (`GameManager`, "Free Games" region): the START press (drop it);
+every `SlotView` call — `LoopSymbolCells`, `SetFreeGamesFiller`, `ClearWinPresentation`, and
+`RestoreBoard`, which puts back AT's triggering board instead of the grid's; the frames, Orange hits
+and end orbs (no data — remove); the FEATURE COMPLETE hold and the per-game big win (not in the
+description above).
 
 **New for Diamond Crush:** the Bonus tree (a view like `MeterView`, lit per burst penguin), the penguin's
 flight from its cell to the tree (it leaves the board, so it plays on the animation layer, outside the

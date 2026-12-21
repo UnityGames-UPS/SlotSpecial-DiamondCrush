@@ -8,18 +8,19 @@ public class GameManager : MonoBehaviour
     [SerializeField] internal SocketIOManager socketManager;
     [SerializeField] internal UIManager uiManager;
     [SerializeField] private PopupManager popupManager;
+    // (AT) The reel board. No longer spun: the free games' AT presentation still calls it until
+    // it is replaced (ToDo, "The free games", "Last: remove AT's code").
     [SerializeField] private SlotView slotView;
+    [Tooltip("Diamond Crush's board (GridView): the drop-in of each game's first screen, then every screen.")]
+    [SerializeField] private GridView gridView;
+    [Tooltip("Diamond Crush's Pay Per Symbol meter (MeterView): one slice lit per destroyed symbol, empty again each game.")]
+    [SerializeField] private MeterView meterView;
     [Tooltip("The free games' screen (FreeGameView) — the transition, the background's sprite swap, the top panel and TOTAL PRIZE.")]
     [SerializeField] private FreeGameView freeGameView;
     [Tooltip("The free games' popups (FeaturePopupView) — \"N FREE GAMES\" and CONGRATULATIONS / COLLECT.")]
     [SerializeField] private FeaturePopupView featurePopupView;
     [Tooltip("The free games' layer over the board (FramesView) — the frames, their effect, the end orbs and their prizes.")]
     [SerializeField] private FramesView framesView;
-
-    [Header("Spin Settings")]
-    [SerializeField] private float normalSpinDuration = 3.5f;
-    [SerializeField] private float turboSpinDuration = 2.0f;
-    [SerializeField] private float quickSpinCycleDuration = 0.1f;
 
     [Header("Free Games Timings (ATFreeGamesBonus.md)")]
     [Tooltip("How long FEATURE COMPLETE holds before the prize reveal (§5.6; owner: about 1 s).")]
@@ -92,6 +93,8 @@ public class GameManager : MonoBehaviour
     internal bool initializationFailed;
 
     private Coroutine spinCoroutine;
+    // OnPayPhaseDestroyed, made once: GridView calls it every pay phase.
+    private System.Action<PayPhase> onPayPhaseDestroyed;
     private bool stopRequested;
     private bool waitingForSpecialWin;
 
@@ -99,6 +102,7 @@ public class GameManager : MonoBehaviour
 
     private void Start()
     {
+        onPayPhaseDestroyed = OnPayPhaseDestroyed;
         currentState = GameState.Initializing;
         currentSpinSpeed = SpinSpeed.Normal;
         isInitialized = false;
@@ -112,9 +116,20 @@ public class GameManager : MonoBehaviour
         currentBetIndex = playerData.currentBetIndex;
         UpdateBetAmount();
 
-        if (initialMatrix != null && slotView != null)
+        // The board takes its size from the init, then shows the opening board at once.
+        if (gridView != null)
         {
-            slotView.SetInitialMatrix(initialMatrix);
+            gridView.Configure(gameConfig);
+            gridView.SetQuickSpinMode(IsQuickBoard());
+            gridView.InitializeInitialGrid(InitDataConverter.ToBoard(initialMatrix, gameConfig.reelCount, gameConfig.rowCount));
+        }
+
+        // The meter takes its sections from the init and starts empty.
+        if (meterView != null)
+        {
+            meterView.Configure(gameConfig);
+            meterView.SetQuickSpinMode(IsQuickBoard());
+            meterView.ShowSectionValues(currentBetAmount);
         }
 
         isInitialized = true;
@@ -202,6 +217,7 @@ public class GameManager : MonoBehaviour
         currentBetIndex = index;
         UpdateBetAmount();
         uiManager.UpdateBetDisplay();
+        if (meterView != null) meterView.ShowSectionValues(currentBetAmount);
         if (slotView != null) slotView.OnBetChanged();
     }
 
@@ -232,20 +248,28 @@ public class GameManager : MonoBehaviour
         StartSpin();
     }
 
+    // STOP while waiting for the result (Spinning) or while the board plays (Stopping): the board
+    // slams — every animation jumps to its end and the waits shorten (GridView.RequestSlamStop). A
+    // press before the result is kept and applied as the board starts.
     internal void RequestStop()
     {
-        if (currentState == GameState.Spinning)
+        if (currentState == GameState.Spinning || currentState == GameState.Stopping)
         {
             if (isAutoPlaying)
             {
                 StopAutoPlay();
             }
-            // Free spins included: STOP quick-stops the current free spin's reels, exactly as in the
-            // base game (owner). It does not stop the round — the next free spin still follows.
+            // Free spins included: STOP slams the current free game's board, exactly as in the base
+            // game (owner). It does not stop the round — the next free game still follows.
             else
             {
                 stopRequested = true;
                 uiManager.SetSpinStopButtonStates(isSpinningState: true, isInteractable: false);
+                if (currentState == GameState.Stopping)
+                {
+                    if (gridView != null) gridView.RequestSlamStop();
+                    if (meterView != null) meterView.RequestSlamStop();
+                }
             }
         }
     }
@@ -279,10 +303,14 @@ public class GameManager : MonoBehaviour
         // Their hidden BlueOrb cells come back with SlotView.StartSpin.
         if (isInFreeSpins && framesView != null) framesView.HideHitAmounts();
 
-        if (slotView != null)
+        // The board spins at once, streaming filler while the result is on its way; it lands in
+        // SpinRoutine once the result is in.
+        if (gridView != null)
         {
-            slotView.StartSpin(together: isInFreeSpins);
+            gridView.ResetSlamStop();
+            gridView.BeginSpin();
         }
+        if (meterView != null) meterView.ResetSlamStop();
 
         socketManager.SendSpinRequest(currentBetIndex);
 
@@ -291,58 +319,57 @@ public class GameManager : MonoBehaviour
         spinCoroutine = StartCoroutine(SpinRoutine());
     }
 
+    // Diamond Crush's game (GameExplanation.md §4): the board is already spinning (StartSpin); wait
+    // for the result; the board lands the first screen; then every screen in turn — its pay phases,
+    // then the fall and refill (GridView.PlayTumbleStepSequence). The view reports each part's end;
+    // nothing here waits on a duration of its own.
     private IEnumerator SpinRoutine()
     {
-        float spinDuration = GetSpinDuration();
-        float elapsed = 0f;
-
-        while (elapsed < spinDuration && !stopRequested)
-        {
-            elapsed += Time.deltaTime;
-            yield return null;
-        }
-
-        // Player pressed Stop manually — hold for 0.5s so the reels keep
-        // spinning briefly before snapping, giving clear visual feedback.
-        if (stopRequested)
-        {
-            yield return new WaitForSeconds(0.5f);
-        }
-
         while (lastResult == null)
         {
             yield return null;
         }
 
         currentState = GameState.Stopping;
+        SpinResult result = lastResult;
 
-        List<List<int>> landingMatrix = lastResult.resultMatrix;
-        bool quickStop = currentSpinSpeed == SpinSpeed.QuickSpin || stopRequested;
-
-        if (slotView != null && landingMatrix != null)
+        // The meter starts empty as the new board drops in, its values at the bet the server played
+        // (in a free game, the triggering game's bet).
+        if (meterView != null)
         {
-            if (quickStop)
+            if (stopRequested) meterView.RequestSlamStop();
+            meterView.ResetMeter();
+            meterView.ShowSectionValues(result.meterBet);
+        }
+
+        if (gridView != null)
+        {
+            if (stopRequested) gridView.RequestSlamStop();
+
+            yield return gridView.PlayInitialDropSequence(result.InitialMatrix);
+
+            for (int i = 0; i < result.TumbleSteps.Count; i++)
             {
-                // The view reports when the snap has settled, as the normal stop does — never a fixed
-                // wait, which would break as soon as the quick-stop timings are retuned.
-                slotView.QuickStop(landingMatrix, OnReelsStoppedComplete);
-            }
-            else
-            {
-                slotView.StopSpin(landingMatrix, OnReelsStoppedComplete);
+                yield return gridView.PlayTumbleStepSequence(result.TumbleSteps[i], onPayPhaseDestroyed);
             }
         }
-        else
-        {
-            OnReelsStoppedComplete();
-        }
+
+        // The meter ends on the result's own figure, whatever was shown along the way.
+        if (meterView != null) meterView.ShowLit(result.meterSlicesLit);
+
+        OnBoardSettled();
     }
 
-    private void OnReelsStoppedComplete()
+    // A pay phase's cells burst: the meter lights up to the server's slice count after it.
+    private void OnPayPhaseDestroyed(PayPhase phase)
     {
-        // Safety net. StopSpinSequence already cuts the loop at the exact landing moment, but it is
-        // bypassed entirely when SlotView has no reels or no result matrix to stop onto. Without this
-        // the loop would run until the next spin restarted it. No-ops when already stopped.
+        if (meterView != null && phase != null) meterView.LightTo(phase.MeterSlicesAfter);
+    }
+
+    private void OnBoardSettled()
+    {
+        // Safety net: the board's last column cuts the spin loop as it lands, but not after a slam
+        // stop. No-ops when already stopped.
         AudioManager.Instance?.StopSpinLoop();
 
         if (lastResult != null)
@@ -354,9 +381,8 @@ public class GameManager : MonoBehaviour
             };
         }
 
-        // Anything that has to alter the board between the reels landing and the win being presented
-        // belongs BEFORE PresentSpinOutcome, running it from its own completion callback rather than
-        // alongside it. The board has to be final before any win animation starts.
+        // Every screen has played: the board is the end board. Anything that has to alter it before
+        // the outcome is presented belongs BEFORE PresentSpinOutcome.
         PresentSpinOutcome();
     }
 
@@ -377,7 +403,9 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        if (lastResult != null && lastResult.winAmount > 0 && lastResult.winLines != null && lastResult.winLines.Count > 0)
+        // The screens have already shown the wins, phase by phase; what is left is the win box (the
+        // server's grandTotalWin) and the big win.
+        if (lastResult != null && lastResult.winAmount > 0)
         {
             double totalPay = GetTotalPay();
             double multiplier = totalPay > 0 ? (lastResult.winAmount / totalPay) : 0;
@@ -388,34 +416,23 @@ public class GameManager : MonoBehaviour
             {
                 uiManager.DisableControlsDuringWinAnimation();
                 currentState = GameState.Idle;
-                slotView.ShowWinLineAnimation(lastResult.winLines, lastResult.winAmount, OnWinAnimationComplete);
-                StartCoroutine(TriggerWinPopupWithDelay(1.5f, lastResult));
+                StartCoroutine(TriggerWinPopupWithDelay(0f, lastResult));
+                OnWinAnimationComplete();
             }
             else
             {
-                // For normal wins, trigger UI update immediately and enable controls
                 uiManager.OnSpinStopping(lastResult);
                 uiManager.EnableControlsAfterWinAnimation();
                 uiManager.OnSpinCompleted(lastResult);
                 currentState = GameState.Idle;
-                slotView.ShowWinLineAnimation(lastResult.winLines, lastResult.winAmount, OnWinAnimationComplete);
+                OnWinAnimationComplete();
             }
         }
         else
         {
             uiManager.OnSpinStopping(lastResult);
             currentState = GameState.Idle;
-
-            // Still handed to the view, with nothing to present: SlotView owns the dim, and a losing
-            // spin may still need it taken down.
-            if (slotView != null)
-            {
-                slotView.ShowWinLineAnimation(null, 0, OnWinAnimationComplete);
-            }
-            else
-            {
-                OnWinAnimationComplete();
-            }
+            OnWinAnimationComplete();
         }
     }
 
@@ -509,27 +526,12 @@ public class GameManager : MonoBehaviour
         ProcessSpinResult();
     }
 
-    // If a feature round ever wants a spin duration of its own, shorten it by the same proportion
-    // Turbo shortens a base spin — the base game's Turbo duration can be longer than the feature's
-    // own Normal one.
-    private float GetSpinDuration()
-    {
-        return currentSpinSpeed switch
-        {
-            SpinSpeed.Normal => normalSpinDuration,
-            SpinSpeed.Turbo => turboSpinDuration,
-            SpinSpeed.QuickSpin => quickSpinCycleDuration,
-            _ => normalSpinDuration
-        };
-    }
-
     internal void OnSpinResultReceived(SpinResult result)
     {
         lastResult = result;
 
-        // The result is not handed to SlotView here. It writes the landed sprites itself as each reel
-        // lands (StopSingleReel), in the same frame as the landing snap, so the swap is never seen.
-        // The free games read their figures once the reels have landed (PlayFreeGame).
+        // SpinRoutine picks it up and plays the board. The free games read their figures once every
+        // screen has played (PlayFreeGame).
     }
 
     private void ProcessSpinResult()
@@ -588,6 +590,14 @@ public class GameManager : MonoBehaviour
     internal void SetSpinSpeed(SpinSpeed speed)
     {
         currentSpinSpeed = speed;
+        if (gridView != null) gridView.SetQuickSpinMode(IsQuickBoard());
+        if (meterView != null) meterView.SetQuickSpinMode(IsQuickBoard());
+    }
+
+    // The board has two paces (Sweet Bonanza's): normal, and quick for Turbo and Quick Spin alike.
+    private bool IsQuickBoard()
+    {
+        return currentSpinSpeed != SpinSpeed.Normal;
     }
 
     #endregion
@@ -625,19 +635,8 @@ public class GameManager : MonoBehaviour
 
         uiManager.OnAutoPlayStopped();
 
-        // Autoplay skips the per-line cycle while it runs, so the round it just finished is parked
-        // after Phase 1. Now that no further spin is coming, present it the way a manual spin would.
-        // Covers both endings: the last scheduled round, and the player stopping part-way.
-        //
-        // Feature rounds are excluded. A round that parks autoplay before it begins may well have
-        // paid a line on its triggering spin, and cycling those lines here would run them underneath
-        // the feature intro for its whole duration. A feature trigger that parks autoplay in
-        // ShowingWin is excluded for the same reason: the cycle would tear its trigger celebration
-        // down.
-        if (!isInFreeSpins && currentState != GameState.ShowingWin && slotView != null)
-        {
-            slotView.PlayWinLineCycle();
-        }
+        // (AT's line cycle, replayed here after autoplay, is gone: Diamond Crush has no win lines to
+        // cycle — its screens show every win as they play.)
     }
 
     internal bool ShouldResumeAutoPlay()

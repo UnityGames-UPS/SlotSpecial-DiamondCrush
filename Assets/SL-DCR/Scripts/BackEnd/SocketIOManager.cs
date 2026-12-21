@@ -290,12 +290,7 @@ public class SocketIOManager : MonoBehaviour
             var initData = JsonConvert.DeserializeObject<InitData>(jsonData);
             var gameConfig = InitDataConverter.ConvertToGameConfig(initData);
             var playerData = InitDataConverter.ConvertToPlayerData(initData.player);
-            var initialMatrix = GenerateRandomMatrix(
-                gameConfig.rowCount,
-                gameConfig.reelCount,
-                gameConfig.symbols != null ? gameConfig.symbols.Count : 0,
-                gameConfig.wildSymbolId,
-                gameConfig.scatterSymbolId);
+            var initialMatrix = GenerateRandomMatrix(gameConfig);
 
             isInitialized = true;
 
@@ -336,12 +331,12 @@ public class SocketIOManager : MonoBehaviour
 
     private void OnResultReceived(string jsonData)
     {
-        if (!jsonData.Contains("\"id\":\"ResultData\""))
+        // Diamond Crush's spin results carry no "id" (AT's carried "ResultData"); every one has
+        // payload.steps, so that marks a spin result. Anything else on this event is ignored.
+        if (!jsonData.Contains("\"steps\":"))
         {
             return;
         }
-
-        Debug.Log($"[SocketIO] Result received: {jsonData}");
 
         try
         {
@@ -366,11 +361,16 @@ public class SocketIOManager : MonoBehaviour
 
             result.playerData.currentBetIndex = gameManager.currentBetIndex;
 
+            // One line, not the whole result: a result runs to hundreds of thousands of characters.
+            Debug.Log($"[SocketIO] Result received ({jsonData.Length} chars): {DescribeResult(result)}");
+
             gameManager.OnSpinResultReceived(result);
         }
         catch (Exception e)
         {
-            Debug.LogError($"[SocketIO] Result parse failed: {e.Message}");
+            // The start of the message, so a malformed one can be told apart without logging it whole.
+            string start = jsonData.Length > 300 ? jsonData.Substring(0, 300) + " …" : jsonData;
+            Debug.LogError($"[SocketIO] Result parse failed: {e.Message} ({jsonData.Length} chars: {start})");
         }
     }
 
@@ -734,43 +734,101 @@ public class SocketIOManager : MonoBehaviour
     }
 
     #endregion
-    // Pre-spin placeholder matrix (before any real result exists). Every cell gets a random symbol:
-    // this game has no blank/filler symbol, so the alternating blank-row pattern this used to build
-    // (which existed to space symbols out in Sizzling 7s' padded display block) would just scatter
-    // ordinary symbols across the idle grid. Symbol count comes from the server's own table rather
-    // than a literal, so it can't drift when the symbol set changes again.
-    //
-    // The two excluded ids are the SPECIALS, because a special is only ever meant to appear where
-    // the backend actually placed it. Both reasons are live in this game:
-    //   - the wild carries a per-cell multiplier that only arrives with a spin response, so a
-    //     placeholder one would draw without the number that gives it meaning;
-    //   - the scatter has a trigger condition, so a random placeholder can show what looks like a
-    //     trigger sitting on an idle board.
-    // Which ids those are comes from the init, so this needs no changing when the symbol set does.
-    // Pass -1 for either to leave it in the pool.
-    private List<List<int>> GenerateRandomMatrix(int rowCount, int reelCount, int symbolCount, int wildSymbolId, int scatterSymbolId)
+    // The one-line summary logged for each result: the server's own figures, nothing worked out.
+    private static string DescribeResult(SpinResult result)
     {
-        var allowedSymbolIds = new List<int>(symbolCount);
-        for (int id = 0; id < symbolCount; id++)
+        string game = result.isFreeGame ? "free game" : "base game";
+        string limit = result.maxCascadesReached ? " (cascade limit)" : string.Empty;
+        string summary = $"{game}, bet {result.totalBet}, {result.TumbleSteps.Count} screens{limit}, " +
+                         $"meter {result.meterSlicesLit}, Bonus {result.bonusDestroyed}, win {result.winAmount}, " +
+                         $"balance {result.playerData.balance}";
+
+        FreeGamesData free = result.freeGames;
+        if (free == null || !free.present) return summary;
+
+        string awarded = free.triggered ? $", +{free.awarded} awarded" : string.Empty;
+        string state = free.inFreeGames ? $"{free.remaining} of {free.total} left" : $"round over after {free.total}";
+        return $"{summary} | free games: {state}{awarded}, round win {free.totalWin}";
+    }
+
+    // The board shown before the first spin, when no result exists yet. Column-major, like a
+    // result's converted matrix: matrix[col][row]. Random, within three limits (owner, 2026-12-09):
+    //   - no wilds and no Bonus: a special only ever appears where the backend placed it, and a
+    //     placeholder Bonus would count towards nothing;
+    //   - no ready-made Matching Group: no symbol connects (horizontally / vertically) to
+    //     minGroupSize or more of its kind, so the idle board never shows a match that isn't paid.
+    // Premium10X is allowed. The pool and the sizes come from the init, so this follows the symbol
+    // table if it changes.
+    private List<List<int>> GenerateRandomMatrix(GameConfig config)
+    {
+        int columns = config.reelCount;
+        int rows = config.rowCount;
+        int groupSize = config.minGroupSize > 1 ? config.minGroupSize : 4;
+
+        var pool = new List<int>();
+        if (config.symbols != null)
         {
-            if (id == wildSymbolId || id == scatterSymbolId) continue;
-            allowedSymbolIds.Add(id);
+            foreach (SymbolInfo symbol in config.symbols)
+            {
+                if (!symbol.isWild && symbol.type != SymbolType.Bonus) pool.Add(symbol.id);
+            }
         }
 
-        var matrix = new List<List<int>>();
-        for (int col = 0; col < reelCount; col++)
+        var matrix = new List<List<int>>(columns);
+        for (int col = 0; col < columns; col++)
         {
-            var column = new List<int>();
-            for (int row = 0; row < rowCount; row++)
-            {
-                int symbolId = allowedSymbolIds.Count > 0
-                    ? allowedSymbolIds[UnityEngine.Random.Range(0, allowedSymbolIds.Count)]
-                    : 0;
-                column.Add(symbolId);
-            }
+            var column = new List<int>(rows);
+            for (int row = 0; row < rows; row++) column.Add(-1);
             matrix.Add(column);
         }
+
+        // Each cell takes a symbol that keeps its group under the limit. Filled in order, a cell has
+        // at most two placed neighbours, so with more than two symbols in the pool one always fits.
+        var candidates = new List<int>(pool.Count);
+        for (int col = 0; col < columns; col++)
+        {
+            for (int row = 0; row < rows; row++)
+            {
+                candidates.Clear();
+                foreach (int id in pool)
+                {
+                    if (GroupSizeIfPlaced(matrix, col, row, id) < groupSize) candidates.Add(id);
+                }
+
+                List<int> from = candidates.Count > 0 ? candidates : pool;
+                matrix[col][row] = from.Count > 0 ? from[UnityEngine.Random.Range(0, from.Count)] : 0;
+            }
+        }
         return matrix;
+    }
+
+    // The size of the group the symbol would make at (col, row): the cell itself plus every cell of
+    // the same symbol already placed and connected to it horizontally or vertically.
+    private static int GroupSizeIfPlaced(List<List<int>> matrix, int col, int row, int symbolId)
+    {
+        int columns = matrix.Count;
+        int rows = matrix[col].Count;
+
+        var seen = new HashSet<int> { col * rows + row };
+        var open = new Stack<(int col, int row)>();
+        open.Push((col, row));
+        int size = 0;
+
+        while (open.Count > 0)
+        {
+            var cell = open.Pop();
+            size++;
+
+            for (int i = 0; i < 4; i++)
+            {
+                int c = cell.col + (i == 0 ? -1 : i == 1 ? 1 : 0);
+                int r = cell.row + (i == 2 ? -1 : i == 3 ? 1 : 0);
+                if (c < 0 || c >= columns || r < 0 || r >= rows) continue;
+                if (matrix[c][r] != symbolId || !seen.Add(c * rows + r)) continue;
+                open.Push((c, r));
+            }
+        }
+        return size;
     }
 }
 

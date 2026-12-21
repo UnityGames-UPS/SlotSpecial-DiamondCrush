@@ -12,7 +12,7 @@ blocked or decided. If the two disagree, trust `ToDo.md`.
 ## Diamond Crush — the conversion in progress (updated 2026-12-21)
 
 This project is **Aladdin's Treasure's client (SL-AT) being converted to Diamond Crush** (game id
-`SL-DCR`). The code conversion began 2026-12-09 (`ToDo.md`, "Conversion (code)"). **The base game's
+`SL-DCR`). The code conversion began 2026-12-09. **The base game's
 code is Diamond Crush's**: the backend is bound (the result filter, the `game:init`, the `result`,
 the opening board, the result log), and the board (`GridView` / `CellView`), the spin logic and the
 meter (`MeterView`) are built (§4, §5). **The board is in the scene** (built and wired 2026-12-15 with
@@ -348,7 +348,7 @@ Assets/SL-DCR/Scripts/
 │   ├── AudioManager.cs      every cue, one method per cue                                 (~420)
 │   └── PopupManager.cs      connection / error / exit popups                (~720, PROTECTED)
 ├── Editor/                  local editor tooling, gitignored
-│   └── BoardSetup.cs        Tools > SL-DCR > Board Setup: builds, wires and checks the board (ToDo, scene list)
+│   └── BoardSetup.cs        Tools > SL-DCR > Board Setup: builds, wires and checks the board (ToDo, "The base game")
 ├── Feature/                 (AT) the free games' views
 │   ├── FeaturePopupView.cs  "N FREE GAMES", CONGRATULATIONS / COLLECT
 │   ├── FreeGameView.cs      transition, background sprite swap, top panel, TOTAL PRIZE
@@ -534,7 +534,7 @@ kept): every value came out as above, and no error was logged.
   `ParseWatermarkColour` read the names, for the result too.
 - `freeGames` → `freeGamesEnabled`, `freeGamesMinBonus`, `freeGamesAwards` (Bonus count → games),
   `freeGamesExtraAbove` / `freeGamesExtraPerBonus`; its `bonusSymbolId` is only cross-checked.
-- **(AT) fields kept for AT's code until ToDo item 11**, set so that code stays idle:
+- **(AT) fields kept for AT's code until ToDo's "Last: remove AT's code"**, set so that code stays idle:
   `wildSymbolId` -1, `freeSpinsSymbolId` -1 (no BlueOrb anticipation or loops), the wild-reel lists
   and `freeGamesExcludedSymbolIds` empty, `paylines` empty. (AT's `scatterSymbolId` is gone: only
   the opening board read it.)
@@ -728,7 +728,7 @@ box, free-games plumbing) keeps working (owner):
 - **`freeGames`** → `FreeGamesData`: `triggered`, `awarded`, `inFreeGames`, `remaining`, `total`,
   `played`, `totalWin` (= `totalFreeGamesWin`); for AT's code, `isCompleted` = the block is there
   and `inFreeGames` is false, `totalAwarded` = `total`, and no frames.
-- **(AT) kept until ToDo item 11:** `resultMatrix` = the END board as `[col][row]` lists (what AT's
+- **(AT) kept until ToDo's "Last: remove AT's code":** `resultMatrix` = the END board as `[col][row]` lists (what AT's
   reels land on), `lineWinAmount` = `payload.winAmount`, `winLines` empty.
 - **Not bound:** each step's flattened `destroyed` (it repeats the pay steps' cells).
 - **Checked** by running the converter on all 23 results of log 2 and comparing its output with
@@ -758,7 +758,7 @@ identify specials by a stable field, not a name; a missing feature id logs and r
 ## 4. The round lifecycle
 
 This is the spine of the game. Everything else hangs off it. **Since 2026-12-09 it is Diamond
-Crush's** (ToDo item 7): no reels spin — as in Sweet Bonanza, nothing moves until the result is in,
+Crush's**: no reels spin — as in Sweet Bonanza, nothing moves until the result is in,
 then the old board drops out, the first screen drops in, and every screen plays in turn. The shell
 around it (buttons, autoplay, the big win, the free-games plumbing) is AT's.
 
@@ -807,7 +807,7 @@ server number, is open.)
 
 **Where things hook in:**
 - **Anything that alters the board** before the outcome is presented goes in `SpinRoutine` after the
-  screens, before `OnBoardSettled`. The wilds' / watermarks' effects (item 9) play inside the
+  screens, before `OnBoardSettled`. The wilds' / watermarks' effects (ToDo, "Animations — the screen's look") play inside the
   screens, in `GridView`; the meter follows each pay phase through `GridView`'s callback (§5).
 - **A feature that takes the game over** (AT's trigger) does it once with `BeginFeatureSession`:
   ShowingWin, autoplay parked, buttons locked, Spin greyed, and the spin closed out — `lastResult`
@@ -817,7 +817,7 @@ server number, is open.)
   by `PlayFreeGame`, which itself requests the next game — the free games never go through
   `OnWinAnimationComplete` / `ProcessSpinResult`. The round ends on the server's flag, never on a
   count. Its presentation is still AT's (frames, orbs, the trigger board put back on `SlotView`) —
-  Diamond Crush's is ToDo item 10.
+  Diamond Crush's is `FreeGames.md` (ToDo, "The free games").
 - **Checked** (without Unity) by replaying what `GridView` does to its cells over all 23 games of
   log 2: 248 screens, 1 042 pay phases — every cell a phase pulses or destroys is on the board, every
   fall starts from a cell, no refill lands on one, and the board after each screen is the server's.
@@ -838,7 +838,7 @@ Sweet Bonanza (2026-12-09); reworked the next day to the owner's layout — **a 
 placed in the scene and wired by hand, with a separate animation layer**, as Aladdin's Treasure is
 built. Nothing is created at runtime but the watermark images. **The scene's board was built and
 wired on 2026-12-15** with `Tools > SL-DCR > Board Setup` (`Scripts/Editor/BoardSetup.cs`, local:
-`Scripts/Editor` is gitignored), placed from the owner's mock (`ToDo.md`, "Scene / editor changes").
+`Scripts/Editor` is gitignored), placed from the owner's mock (`ToDo.md`, "The base game").
 
 **The pieces:**
 - **The board:** per column (`boardColumns`), its **visible items** — plain `Image`s, one per row,
@@ -901,7 +901,7 @@ showing, no column runs out of buffer or loses an item, and all 2 976 screens' f
 server's board. Earlier checks (pay phases, watermarks, ×10 / ×100, empty explosions, Persisting
 turns) still hold: the screen's order is unchanged.
 
-**Wiring (owner, rules 1 and 3)** — the scene list in `ToDo.md` ("Scene / editor changes").
+**Wiring (owner, rules 1 and 3)** — the scene items in `ToDo.md` ("The base game", "Scene (owner)").
 
 ### How a screen should look — the owner's description (2026-12-19; not built yet)
 
@@ -960,7 +960,7 @@ two watermarks are not seen yet; by the rules page's tiles they would read "WILD
 group together**, not one at a time — with a scale pulse (no glow art: `symbolWinFrames` is empty),
 the phase's win over its middle cell, then all the phase's cells burst together; a wild's blast is an
 optional frame sequence on its own cell (`wildBlastFrames`), so **no spread and no lightning**; **no
-shake** while waiting. Reworking step 2 of "A screen" above is `ToDo.md` item 9d.
+shake** while waiting. Reworking step 2 of "A screen" above is `ToDo.md`, "Animations — the screen's look".
 
 **Decided (owner, 2026-12-19):** the total over the board's centre, like the win announcement; the
 wilds one after another; a wild and its pattern together; the blue spread ~0.2 s per step; the glow
@@ -1003,107 +1003,36 @@ meter" (top of this file). **The scene has no meter until the owner builds and w
 the Filled image — vertical, origin bottom — and the value label), `valueDisplay`, and
 `GameManager.meterView`.
 
-### `SlotView` — (AT) the reel board
+### `SlotView` — (AT) the reel board, still in the code
 
-The biggest file, and the one most specific to "this is a reel slot". **Most of it is AT's 5 × 3 reel
-board and will be reworked for a 6 × 6 cascading grid.** Its *shape* is worth keeping: one view owning
-one surface, layered, driven through callbacks.
+Aladdin's Treasure's 5 × 3 reel board (~2020 lines). **Diamond Crush doesn't play on it** — its board
+is `GridView` — and its scene object (`SlotShed/SlotMask`) is off. It stays only because **AT's
+free-games flow** (`StartSpin(together)`, `LoopSymbolCells`, `SetCellsHidden` / `KeepCellsHidden`,
+`RestoreBoard`, `SetFreeGamesFiller`) **and the symbol info card** still call it; it goes with the rest
+of AT's code, last (`ToDo.md`, "Last: remove AT's code"). Its layers were the reels, `WinDimOverlay`,
+`AnimationLayer` (one slot per cell — the pattern `GridView`'s animation layer follows) and
+`Frames` (`FramesView`).
 
-**Layers, bottom to top**, each a separate object tree over the same cell positions:
-
-| Layer | What it is |
-|---|---|
-| Reels (`SlotMask/Slot (0..4)`) | five scrolling strips; `displayImages` are the three visible icons per reel |
-| `WinDimOverlay` | dark sheet, raised whenever something above it needs to pop |
-| `AnimationLayer` | one slot per cell (`AnimSlot (reel)/SlotIcon (row)`); every symbol animation plays here, never on the reels. Each `SlotIcon` has a **`Spine` child** (SkeletonGraphic + `SpineAnimController`, saved off) |
-| `Frames` | (AT) the free games' frames and end orbs (`FramesView`), above the win animations |
-
-**Why animations live on their own layer:** reel icons scroll and are recycled, so drawing an
-animation on a moving strip means per-instance components and clipping problems. The layer slots are
-static, one per visible cell, and the code hides the reel icon underneath while a slot is drawn. **Any
-per-cell visual — a watermark, an explosion, a Persisting Wild's glow — belongs on a static layer like
-this, not on the moving symbols.**
-
-**Symbols (AT).** `SymbolCount` is 13; ids map to named sprite, frame-clip and Spine fields
-(`sprite…`, `animSprites…`, `spine…`) in **`BuildSymbolSpriteArray`, the one place that maps fields to
-ids**. An id out of range or a missing sprite logs and shows sprite 0; an empty `animSprites…` list
-just doesn't animate. `spinePurpleOrb` / `spineYellowOrb` are not reel symbols — they are AT's end
-orbs, handed to `FramesView`.
-
-**Winning symbols: Spine first, then frames, then the still image.** For each winning cell,
-`AnimateWinPositions` tries `TryShowSpineSlot`: if the cell has a `Spine` object and the symbol has a
-Spine asset with a clip, it loads the asset (`SpineAnimController.SetSkeletonData`), turns the Spine
-object on and the cell's own Image **component** off (the Spine is its child, so it still draws).
-Otherwise it plays the symbol's `animSprites…` clip if the list has frames; otherwise the still
-sprite stays. **Both animation paths stay supported on purpose** (owner, 2026-11-19): a game may use
-frame clips instead of Spine. Don't remove either.
-- **Pacing:** a round lasts as long as the **slowest** thing in it — every frame clip's
-  `onLoopComplete` **and** the longest Spine clip, timed by `GetAnimationDuration()` (the controller
-  has no end callback). The controller plays at a hard-coded `TimeScale` 0.5, so AT's 1 s clips run
-  2 s.
-- **A looping hold** (`rounds` 0, e.g. `LoopSymbolCells`) plays the Spine looped.
-- **Teardown:** `KillWinTweens` → `Stop()` on each Spine; `HideWinSlots` switches the Spine object
-  off and re-enables the cell Image.
-- **Sizing:** a SkeletonGraphic draws at the skeleton's own scale, not the rect's, so every `Spine`
-  child is set to Layout Scale **Fit In Parent** with a **400 × 400 reference size** (`SpineCellSize`
-  in `SlotView`). The atlas is premultiplied-alpha in a Linear project — used as is.
-
-`SymbolAnimationSpeeds` and `SymbolSizeOverrides` (frame clips and cell sizes) default to speed 20 and
-`DefaultSymbolSize` **255 × 255**. One size per symbol id serves both the reel icon and any copy drawn
-on the animation layer — anything over the cell pitch overlaps its neighbours and can catch taps
-meant for them.
-
-**Per-cell data is captured at stop time** (`StopSpinSequence`): anything per-cell a landing write
-needs must be captured before any reel lands, because the controller may have cleared `lastResult` by
-the time the last reel draws.
-
-**Spinning (AT)** is a continuous DOTween loop per reel with a buffer of filler rows above the visible
-window. Stopping kills the loop, snaps to a fixed pre-land position, writes the landed symbols, then
-plays one overshoot-and-settle tween. Reels report landing from their stop tweens; `StopSpinSequence`
-waits for all of them.
-
-**The filler is per reel** (`fillerSymbolIdsByReel`, built once from the config by
-`EnsureFillerSymbolIds`): every id in every reel's pool, except the Wild only on its landing reels.
-The free games have their own pools, switched by `SetFreeGamesFiller` behind the transitions.
-
-**Reel geometry (AT).** Every strip has 25 icons **245 apart**, the visible rows at 315 / 70 / −175
-inside each `Slot (n)`. Reel x is **−530 / −265 / 0 / 265 / 530**.
-- `symbolHeight` (245) **must equal the pitch.** The spin loop travels `bufferRowsAbove × symbolHeight`
-  and then restarts; anything but a whole number of pitches shows as a jump on every loop.
-- **Move icons, not the `Slot` parents.** The parents sit at y −67.4, which `InitializeReels`
-  hard-codes as `middlePosition`, so a moved parent is snapped back on the first spin.
-- **The animation layer does not take the same numbers.** Its parents sit 123.383 higher, so its rows
-  are the reel rows minus 123.383. Re-laying out the reels means redoing the layer (and `Frames`,
-  which copies it) to match.
-
-**Anticipation (AT, the BlueOrb rule).** `ComputeAnticipatedReels` counts scatters cell by cell; once
-2 have landed, every reel after the one holding the second is held until a reel lands the third. One
-`anticipationEffects[reel − 1]` is up at a time; held reels spin on for `anticipationExtraTime` (2 s;
-`anticipationExtraTimeTurbo` 1 s — serialized, the scene's values run). A quick stop skips it.
-
-**The win presentation (AT).** Each `WinLine` is one winning symbol. Phase 1
-(`PlayTwoPhaseWinLines` → `AnimateWinPositions`) copies every winning cell onto the animation layer,
-hides the reel icon beneath, raises the dim and plays them twice in step. On a manual spin the
-**walk** (`PlayWinLineCycle`) then shows each win in turn — only its cells, its amount on a
-`WinLineAmount (0..2)` label on reel 3, which **pops in** (scene scale → 1.7× → 1.3×) — two passes,
-and ends with every winning symbol looping until the next spin. Autoplay and free games stop after
-phase 1. There is **no board total**: `SpinWinAnimation` / `SpinWinText` are never switched on
-(`HidePhase1TotalWinText` keeps them off); the amount shows only in the win box.
-- **The scatter guard** in `AnimateWinPositions` skips every symbol in the init's scatter group
-  unless the caller passes `includeScatters`. A skipped scatter stays dimmed.
-- A win where **no** symbol has a clip holds once for `winSymbolLoopDuration` (1.5 s).
-
-**Who owns the dim** is a recurring source of bugs. `dimHeld` (a per-spin claim) and `featureDimHeld`
-(a feature's claim) and their guards in `HideWinDim` / `ReleaseHeldDim` are **kept but currently
-inert** — nothing sets either. They are the pattern anything drawing over the board mid-spin has to
-follow: without a hold, the win presentation's opening teardown drops the dim a frame before raising
-it again, which reads as a flicker. A cascade that dims between steps will need them.
+What it taught, still useful:
+- **Animations on a static layer, never on moving symbols** — recycled strip icons would need
+  per-instance components and clipping. Any per-cell visual (a watermark, an explosion, a glow) goes
+  on a fixed layer over the cells. `GridView` is built this way.
+- **Spine in a cell:** a SkeletonGraphic draws at the skeleton's own scale, not the rect's — set Layout
+  Scale **Fit In Parent** with a reference size (AT: 400 × 400). `SpineAnimController` plays at a
+  hard-coded `TimeScale` 0.5 (a 1 s clip runs 2 s) and has no end callback: time it with
+  `GetAnimationDuration()`. Both paths — Spine and frame clips — stay supported (owner).
+- **Who owns the dim:** without a hold, a teardown drops the dim a frame before raising it again — a
+  flicker. `dimHeld` / `featureDimHeld` are the pattern (inert today; Diamond Crush uses no dim —
+  owner).
+- **Capture per-cell data before anything lands** — the controller may have cleared `lastResult` by
+  the time the last cell draws.
 
 ---
 
 ## 6. The features
 
-**Diamond Crush's only feature is free games** (rules above). Nothing is built; **how it looks
+**Diamond Crush's only feature is free games** (rules above). Its data is bound; nothing on screen
+is built, and a trigger runs AT's flow (below), which doesn't fit. **How it looks
 (the owner's description, 2026-12-19), the data for each moment and the open questions are in
 `FreeGames.md`**. Its `freeGames`
 block (§3) is smaller than AT's and differently named (`total`, `played`, `remaining`,
@@ -1360,28 +1289,24 @@ Names from older games that the code still uses. Rename them as the code around 
 - **`uiData.paylines`** holds the symbol table, not paylines.
 - **"Reels"** throughout `SlotView` — Diamond Crush has columns that refill, not spinning reels.
 - **The jackpot button `MiiniButton`** has an extra "i". Harmless — the tier is set in the list.
-- **`SymbolInfoCard`'s scatter text** — "3 or more Bonus symbols trigger Free Games" — is Golden
-  Dynasty's. Diamond Crush needs 4 destroyed Bonus.
-- **"27 WAYS TO WIN"** on the info page and **the Rules / Guide panels and `Graphics/InfoSlides`** are
-  older games' art and text.
-- **`AudioManager`'s header** reads "Audio Clips - Aladdin's Treasure".
-- **Leftovers in the project:** the `WheelSpin` audio object (its field is gone); `BG/BlackFlim`
-  (unused); WJ's `AnticipationEffects/Green` frames, `MYSTERY RESPIN.png` and `Audio/WildJokers`;
-  the `GoldenDynasty` / `WildJokers` font sprites and animation folders.
+- **Older games' text and art still in the scene** (the symbol card's scatter text, "27 WAYS TO WIN",
+  the Guide panel, `Graphics/InfoSlides`, `AudioManager`'s "Aladdin's Treasure" header) and unused
+  assets are listed in `ToDo.md` ("The base game", "Last: remove AT's code").
 
 ---
 
 ## 12. Known problems — do not copy these into a new game
 
 - **A failed `result` (`success: false`)** is only logged, not surfaced, so the reels spin forever.
-  Known and deferred (owner, 2026-12-10; `ToDo.md`).
+  Known and deferred (owner, 2026-12-10; `ToDo.md`, "Known and deferred").
 - **The per-feature symbol ids come only from the init** (`features.<feature>.symbolId`). Don't
   hard-code them; a missing one logs an error and reads -1.
 - **AT's free games were never play-tested end to end**, nor was reconnecting mid-bonus handled.
-  The player leaving mid-game is known and deferred (owner, 2026-12-10; `ToDo.md`).
+  The player leaving mid-game is known and deferred (owner, 2026-12-10; same section).
 - **Unused portrait UI** — `PortraitObj`, every paired call site and the portrait fields. Kept on
   purpose (owner).
-- **90 empty `ImageAnimation` components** on cell strips and reel icons that nothing uses.
+- **90 empty `ImageAnimation` components** on cell strips and reel icons that nothing uses — to
+  clear out with AT's code (`ToDo.md`, "Last: remove AT's code").
 
 ---
 
@@ -1398,71 +1323,23 @@ Names from older games that the code still uses. Rename them as the code around 
 | `AudioManager`, `PopupManager`, `SpriteTextFormatter`, `ImageAnimation`, `SpineAnimController` | plumbing |
 | The free-games plumbing (§6) | session takeover, autoplay park, START, balance hold, transition, popups |
 
-**Expect to rework:**
-- `GameDataModels`' wire models — Diamond Crush's init and, above all, its multi-screen `result`.
-- `SlotView` — replaced by a 6 × 6 grid ported from Sweet Bonanza (below); symbols destroyed,
-  falling and refilling instead of reels spinning and stopping; the presentation of groups, wild
-  explosions, watermarks and Persisting Wilds.
-- New presentation the base never had: **the meter** (slices lighting, section values, pay per
-  symbol, possibly carried into the free games).
-- The symbol set (14 ids), the info page and paytable, the line-count label, the anticipation rule.
-- Remove what Diamond Crush doesn't have: AT's frames and orbs (`FramesView`), the ways-win walk,
-  the BlueOrb rules.
+**What was reworked** (2026-12-09 / 10): the wire models (§3); the board — `SlotView`'s reels gave way
+to `GridView` / `CellView` (§5); the spin logic (§4); the meter, which the base never had (§5). **Still
+to do:** the screen's look (§5, "How a screen should look"), the free games (`FreeGames.md`), the info
+page's leftovers, and removing AT's frames, orbs, ways-win walk and BlueOrb rules (`ToDo.md`).
 
-**The board code comes from Sweet Bonanza** (owner, 2026-12-09). The owner's cascading game
-`SlotBase-SweetBonanza` (`Assets/SL-SBZ/Scripts`, a separate project in the workspace) has a working
-cascade board; Diamond Crush ports its board instead of rebuilding `SlotView`. Read 2026-12-09:
-
-| SBZ part | What it does | For Diamond Crush |
-|---|---|---|
-| `GridView` | pooled `CellView`s on a column × row grid; the opening board; **the spin** (old board drops out, the new one drops in column by column); **a tumble step** (win pulse on the groups → explode → survivors fall → new symbols fall in from above); slam stop; clipping to the grid | **port** — the fall and refill carry over almost as is; the step needs DCR's phases (below) |
-| `CellView` | one symbol: setup, win pulse with a floating amount, explode with a burst, fall, drop-in, clear-out | **port** — needs states DCR has and SBZ doesn't (a watermark under the cell, turning into a Persisting Wild in place, a wild exploding) |
-| `ServerSpinResultConverter` → `RoundResult` / `TumbleStep` | turns SBZ's `tumbles` into steps: matrix before / after, wins, exploded cells, falls (worked out client-side), spawns | **the pattern, not the code** — DCR's `steps` are a different shape; bind them into a model built the same way, for the ported view |
-| `GameManager.PlayRoundSequence` | the round: drop → each tumble → bombs → big win → free spins | **the pattern** — the spin logic itself must change from a reel game's (owner): AT's `GameManager` spins and stops reels (§4); Diamond Crush's round is a board drop and then screens. The shell around it (buttons, autoplay, free-games plumbing) stays |
-| `MainView`, `UIManager`, `SocketBackendService`, its `SocketIOManager`, bombs, ante / buy | SBZ's own shell and features | **not ported** — DCR keeps AT's shell |
-
-**What a DCR step needs that SBZ's tumble doesn't have:** several pay phases on one screen, each
-destroying its own cells in order — the groups, then the Pink watermark, then each wild's explosion
-(the spent wild, then its pattern) — with **one meter slice lit per destroyed cell**; wilds activated
-but not destroyed with their group; wilds turning into Persisting Wilds **in place** (not removed,
-not refilled); watermarks on board positions for one screen; ×10 / ×100 per cell; a screen that
-destroys without a group; and, at the cascade limit, a last screen with no refill. SBZ's single
-"pulse every win, explode everything" step becomes "play each pay phase in turn"; its fall and
-refill stay.
-
-**Fit with this project's rules:** porting means **new script files** (e.g. a grid view and a cell
-view) and **a cell prefab wired in the scene** — the owner creates and wires them (§14 rules 1 and
-3). SBZ's code is already MVC with `internal` / `private` methods. Its dependencies must be swapped
-for this project's: its `AudioManager` calls, `SpriteTextUtility` (here `SpriteTextFormatter`), the
-static `GameConfig.COLUMNS` / `ROWS` and the `SymbolType` enum (here from the init).
-
-**SBZ issues found on reading** (2026-12-09). **Owner: leave them as they are — in SBZ and in the
-port — and fix them later.** The port changes only what Diamond Crush needs (sizes, symbols,
-dependencies). The owner's own known issue is visual: **when a spin lands, everything seems to
-disappear and then drop** — to be explained by the owner. Found on reading:
-- **The grid and symbols are compile-time:** `GameConfig.COLUMNS` 6 / `ROWS` 5, a `SymbolType`
-  enum, a hard-coded server-id switch (`MapServerSymbol`, throws on an unknown id), one sprite field
-  per symbol. DCR: sizes from the init, sprites as an array by symbol id.
-- **Free-spin awards guessed:** a retrigger is counted as `retriggers * 5`; 10 is a fallback in three
-  places (`TotalFreeSpinsAwarded`, `BeginFreeSpins`, `OpenBuyFeatureModal`).
-- **Balance:** `if (result.PlayerBalance > 0) … else balance += win` — a real balance of 0 is taken
-  as "missing" and the win is added locally. The free spins' total is summed on the client although
-  the server sends it.
-- **A late result is lost:** after the 15 s timeout the client refunds the bet locally and ignores
-  the result if it then arrives — the server has already charged and paid, so the balance is wrong
-  until the next sync.
-- **The opening board is a fixed matrix** with a scatter on it, set up twice (`GridView.Start` and
-  `GameManager.Start`; the second is a no-op).
-- **Dead demo data in the model:** `DefaultAvailableBets`, `DemoPayouts`, `GetPayoutMultiplier`
-  (no callers).
-- **Small:** the win amount floats over `Positions[Count / 2]`, not the group's centre; the status
-  line names only a step's first group; big-win thresholds (2×, 20×) are hard-coded; `AGENTS.md`
-  asks for UniTask but the code uses coroutines.
-- **The spin waits for the server:** nothing moves between the click and the result — the old board
-  only drops out once the result is in, so latency shows as a pause. DCR could start the drop-out on
-  the click and the drop-in on the result.
-- **Its socket filter** keeps only results with `"id":"spinResult"` or `"ResultData"` — it would drop
-  DCR's results too.
+**Where the board came from.** It was ported from the owner's cascading game *Sweet Bonanza*
+(`SlotBase-SweetBonanza`, a separate project: its `GridView` / `CellView`, pooled cells on a grid with
+a tumble step — pulse, explode, fall, refill) on 2026-12-09, and **reworked the next day to the
+owner's layout**: fixed items wired in the scene, a separate animation layer, the size from the init,
+a spin that starts on the click. What carried over is the fall-and-refill idea and some of
+`CellView`'s animations; **Sweet Bonanza's issues found on reading** (compile-time sizes, a guessed
+free-spins count, a client-side balance, a late result lost, a spin that waits for the server) were
+in parts since replaced or never ported. `CellView` still holds a few Sweet Bonanza animations
+nothing outside it calls (`PlayFallAnimation`, `PlayDropInAnimation`, `PlayClearDropAnimation`,
+`RefreshClipIfDirty`; `SetClipRect` only from its own `OnDestroy`) — to clear out with the screen's new
+look. Sweet Bonanza also has a working
+free-spins flow; Diamond Crush keeps AT's shell instead.
 
 **Lessons from earlier conversions:**
 - **Bind the backend first, from real captures.** Get the init and a spread of spin responses —
