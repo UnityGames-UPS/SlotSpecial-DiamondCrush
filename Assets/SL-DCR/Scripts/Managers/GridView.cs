@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 using DG.Tweening;
 using Spine.Unity;
 
@@ -21,7 +22,14 @@ using Spine.Unity;
 //     top, and lands it. A buffer of at least the row count per column; more makes the result travel
 //     further before it lands.
 //   - A screen (PlayTumbleStepSequence): each pay phase in turn plays on the animation slots — the
-//     board items under them hidden — then its cells burst and their items go back to the column's
+//     board items under them hidden; in the groups' phase the groups glow one at a time, in the
+//     server's order — each swells, washes lighter and settles before the next (the reference video,
+//     2026-12-22) — then all burst together; the wilds then wait,
+//     shaking, and burst one after another, each with its pattern (pink: the 8 around it at once;
+//     blue: its row and column spreading outward; green: lightning along its diagonals, then all
+//     together). Each pay phase's total shows over the board's centre as its cells burst, and each
+//     burst cell leaves its own win on its slot until the screen's end (the reference video
+//     WinSequence.mp4, 2026-12-22) — then its cells burst and their items go back to the column's
 //     buffer; the same-type pairs' wilds turn into the Persisting Wild; the watermarks swap; then the
 //     survivors fall and the refill comes in from the buffer above (fallStyle: together, or the
 //     survivors first).
@@ -35,6 +43,8 @@ public class GridView : MonoBehaviour
     public class SymbolFrames
     {
         public Sprite[] frames;
+        [Tooltip("Gem frames only: for each frame, the scale at which the symbol's still sprite covers the gem in that frame (the glow's wash takes that shape). Measured from the PNGs by Board Setup > 'Set the gems' glow and break frames'.")]
+        public float[] shapeScales;
     }
 
     // How one watermark colour looks on a cell: a sprite (none: a plain rectangle) in a colour.
@@ -103,19 +113,139 @@ public class GridView : MonoBehaviour
     [Tooltip("How long a watermark takes to appear or go.")]
     [SerializeField] private float watermarkFadeDuration = 0.20f;
 
+    [Header("Gem Frames (the glow and the break; Graphics/Animations/DiamondCrush)")]
+    [Tooltip("By symbol id: each gem's frames — the glow first (it swells, brightens in its own colour with a soft halo, shrinks back and rests), then the break from Gem Break Start. Filled by Tools > SL-DCR > Board Setup > 'Set the gems' glow and break frames'. A symbol without them glows by code (Group Glow below) and bursts with Glass Effect Frames.")]
+    [SerializeField] private SymbolFrames[] symbolGlowBreakFrames;
+    [Tooltip("The first frame of the break; the frames before it are the glow.")]
+    [SerializeField] private int gemBreakStart = 35;
+    [Tooltip("The frames' speed, frames a second (WinSequence.mp4: 30). Quick: in quick spin, where a group glows half as long.")]
+    [SerializeField] private float gemFrameFps = 30f;
+    [SerializeField] private float gemFrameFpsQuick = 60f;
+    [Tooltip("The frames draw the gem at 90% of its board sprite, leaving room for the swell and the halo; the symbol image is scaled by this while they play. 1.22 puts the first frame at 1.10x the board gem, as in WinSequence.mp4.")]
+    [SerializeField] private float gemFrameScale = 1.22f;
+
+    [Header("Group Glow (the groups' phase, one group at a time; WinSequence.mp4, measured 2026-12-23)")]
+    [Tooltip("Each group glows this long, then is cut back to rest and the next group starts at once; after the last, straight on to the total and the burst. The same however many groups (owner, 2026-12-23). Quick: in quick spin.")]
+    [SerializeField] private float glowPerGroup = 1.0f;
+    [SerializeField] private float glowPerGroupQuick = 0.5f;
+    [Tooltip("Only for a symbol without gem frames (the wilds, the penguin): the size a glowing symbol snaps to on its first frame, the low end of its swing.")]
+    [SerializeField] private float glowStartScale = 1.10f;
+    [Tooltip("The high end of the swing.")]
+    [SerializeField] private float glowPeakScale = 1.36f;
+    [Tooltip("One way of the swing (low to high, or back), at an even speed. Quick: in quick spin.")]
+    [SerializeField] private float glowSwing = 0.42f;
+    [SerializeField] private float glowSwingQuick = 0.21f;
+    [Tooltip("How strongly the symbol's glow colour covers it at the top of the swell — the gem frames' too (CellView.glowWhite's alpha; clear at rest). The video: about 0.5. The colours: Symbols > Symbol Glow Colors.")]
+    [SerializeField] private float glowPeakAlpha = 0.5f;
+
+    [Header("Wild Bursts (one after another)")]
+    [Tooltip("How far a waiting wild rocks either way while it shakes, in degrees.")]
+    [SerializeField] private float wildShakeAngle = 8f;
+    [Tooltip("A wild's wind-up at its turn — it stops shaking and pops — before it and its pattern burst.")]
+    [SerializeField] private float wildWindUp = 0.25f;
+    [SerializeField] private float wildWindUpQuick = 0.10f;
+    [Tooltip("Shattering (blue): each step out from the wild starts bursting this long after the one before.")]
+    [SerializeField] private float shatteringSpreadStep = 0.20f;
+    [SerializeField] private float shatteringSpreadStepQuick = 0.08f;
+    [Tooltip("Shocking (green): the lightning reaches each next cell along the diagonals this long after the one before.")]
+    [SerializeField] private float shockingLightningStep = 0.05f;
+    [SerializeField] private float shockingLightningStepQuick = 0.02f;
+    [Tooltip("Shocking (green): once the lightning covers every cell, how long before they all burst.")]
+    [SerializeField] private float shockingLightningHold = 0.30f;
+    [SerializeField] private float shockingLightningHoldQuick = 0.12f;
+    [Tooltip("Optional: the green lightning's frames, played over each cell it covers. None: the cells only turn shockingTint.")]
+    [SerializeField] private Sprite[] shockingLightningFrames;
+    [Tooltip("The colour a cell turns as the green lightning covers it.")]
+    [SerializeField] private Color shockingTint = new Color(0.55f, 1f, 0.55f, 1f);
+
+    [Header("Phase Total (over the board's centre; WinSequence.mp4, measured 2026-12-23)")]
+    [Tooltip("The text each pay phase's total shows in: over the board's centre, drawn above the animation layer, saved off (Board Setup > 'Make the phase total's text'). None: no total.")]
+    [SerializeField] private TMP_Text phaseTotalText;
+    [Tooltip("How long before the phase's cells burst its total appears (the groups', the Pink watermark's; a wild's appears with its burst).")]
+    [SerializeField] private float phaseTotalLead = 0.07f;
+    [Tooltip("The size it appears at, as a share of its own (the video: 0.72), before it grows to full size at an even speed.")]
+    [SerializeField] private float phaseTotalStartScale = 0.72f;
+    [Tooltip("How long it grows to full size (the video: 0.5 s). Quick: in quick spin.")]
+    [SerializeField] private float phaseTotalGrowTime = 0.50f;
+    [SerializeField] private float phaseTotalGrowTimeQuick = 0.25f;
+    [Tooltip("How long it then stays at full size (the video: 0.3 s). The next phase starts as it begins to shrink.")]
+    [SerializeField] private float phaseTotalHoldTime = 0.30f;
+    [SerializeField] private float phaseTotalHoldTimeQuick = 0.15f;
+    [Tooltip("How long it takes to shrink away (the video: 0.3 s).")]
+    [SerializeField] private float phaseTotalShrinkTime = 0.30f;
+    [SerializeField] private float phaseTotalShrinkTimeQuick = 0.15f;
+    [Tooltip("The size it shrinks to before it goes, as a share of its own (the video: 0.6).")]
+    [SerializeField] private float phaseTotalShrinkTo = 0.6f;
+    [Tooltip("The video's look, applied to the text at start over its own settings: bold digits, yellow, a red outline, then a thick light-blue one. Off: the text as it is set up.")]
+    [SerializeField] private bool stylePhaseTotal = true;
+    [Tooltip("A bold TTF the total's font is built from at start, with room in it for the two outlines (Board Setup sets Roboto Bold; Liberation Sans Bold would be closer to the video's Arial-like digits). None: the text's own font, whose outlines can't reach as far.")]
+    [SerializeField] private Font phaseTotalSourceFont;
+    [Tooltip("170: digits about 124 px tall, as in the video at full size.")]
+    [SerializeField] private float phaseTotalFontSize = 170f;
+    [Tooltip("Extra space between the characters (TextMeshPro units): the video's are wide apart.")]
+    [SerializeField] private float phaseTotalSpacing = 15f;
+    [SerializeField] private Color phaseTotalColor = new Color32(255, 248, 45, 255);
+    [SerializeField] private Color phaseTotalOutlineColor = new Color32(190, 30, 15, 255);
+    [Tooltip("The red outline (the material's Outline Thickness). With Face Dilate the same, it sits outside the digits; 0.1 is about 9 px with the built font.")]
+    [SerializeField] private float phaseTotalOutlineWidth = 0.1f;
+    [Tooltip("Pushes the digits' edge out so the red outline doesn't eat into them. Keep it equal to the outline width.")]
+    [SerializeField] private float phaseTotalFaceDilate = 0.1f;
+    [Tooltip("The thick outer outline (the material's Underlay, centred).")]
+    [SerializeField] private Color phaseTotalUnderlayColor = new Color32(90, 215, 255, 255);
+    [Tooltip("How far the outer outline reaches (the material's Underlay Dilate); 0.69 is about 27 px past the digits with the built font, as in the video.")]
+    [SerializeField] private float phaseTotalUnderlayDilate = 0.69f;
+    [SerializeField] private float phaseTotalUnderlaySoftness = 0f;
+
+    [Header("Cell Numbers")]
+    [Tooltip("How long the burst cells' numbers take to fade at the screen's end, before the fall.")]
+    [SerializeField] private float cellNumberFade = 0.30f;
+    [SerializeField] private float cellNumberFadeQuick = 0.15f;
+    [Tooltip("The number's look, applied to every slot's win text at the init (over the CellView prefab's own settings). WinSequence.mp4 (measured 2026-12-23): a plain sans like Arial, white faintly tinted cyan, a light-blue outline about 3 px wide, the digits about 29 px tall. Off: the prefab's sprite digits as they are.")]
+    [SerializeField] private bool styleCellNumbers = true;
+    [Tooltip("The font. None: the win text's own (Liberation Sans, TextMeshPro's Arial look-alike).")]
+    [SerializeField] private TMP_FontAsset cellNumberFont;
+    [Tooltip("45: digits about 32 px tall (41 matched the video's 29 px by measurement, but looked small in play — owner, 2026-12-23).")]
+    [SerializeField] private float cellNumberSize = 45f;
+    [Tooltip("Extra space between the characters (TextMeshPro units): the video's are a little wider apart than the font's.")]
+    [SerializeField] private float cellNumberSpacing = 2f;
+    [SerializeField] private Color cellNumberColor = new Color32(235, 255, 255, 255);
+    [SerializeField] private Color cellNumberOutlineColor = new Color32(100, 205, 255, 255);
+    [Tooltip("The outline's width (the material's Outline Thickness). With Face Dilate the same, it sits outside the digits without thinning them; 0.3 is about 2.5–3 px at size 41–45 (it grows with the size).")]
+    [SerializeField] private float cellNumberOutlineWidth = 0.3f;
+    [Tooltip("Pushes the digits' edge out so the outline doesn't eat into them (the material's Face Dilate). Keep it equal to the outline width.")]
+    [SerializeField] private float cellNumberFaceDilate = 0.3f;
+
     [Header("Fall and Refill")]
     [Tooltip("Together: survivors and new symbols fall as one block. Survivors First: the survivors land, then the new symbols come in.")]
     [SerializeField] private FallStyle fallStyle = FallStyle.Together;
 
     [Header("Symbols (indexed by the init's symbol id: 0 BlueDrop ... 13 PersistingWild)")]
     [SerializeField] private Sprite[] symbolSprites;
+    [Tooltip("By symbol id, like the sprites — for the gem frames' glow and the code glow alike: the colour each symbol brightens towards as it glows — a light version of its own colour (in the video the orange turns warm cream and the blue square bright cyan, not white). OrangeOctagon (2) and BlueSquare (6) are measured from the video; the others are first guesses to tune. Missing: white.")]
+    [SerializeField] private Color[] symbolGlowColors =
+    {
+        new Color32(110, 190, 255, 255), // 0  BlueDrop
+        new Color32(255, 170, 230, 255), // 1  PinkHexagon
+        new Color32(255, 255, 180, 255), // 2  OrangeOctagon (measured)
+        new Color32(225, 175, 255, 255), // 3  PurpleDiamond
+        new Color32(160, 255, 240, 255), // 4  TealTriangle
+        new Color32(255, 255, 190, 255), // 5  GoldStar
+        new Color32(40, 255, 255, 255),  // 6  BlueSquare (measured)
+        new Color32(255, 175, 160, 255), // 7  RedPentagon
+        new Color32(130, 225, 255, 255), // 8  Premium10X
+        new Color32(255, 255, 255, 255), // 9  Bonus (penguin)
+        new Color32(255, 170, 230, 255), // 10 UnstableWild (pink)
+        new Color32(130, 225, 255, 255), // 11 ShatteringWild (blue)
+        new Color32(190, 255, 160, 255), // 12 ShockingWild (green)
+        new Color32(255, 255, 255, 255), // 13 PersistingWild
+    };
     [Tooltip("Optional: a symbol's win frames, played on its animation slot. None: it pulses as a still.")]
     [SerializeField] private SymbolFrames[] symbolWinFrames;
     [Tooltip("Optional: a symbol's Spine win animation, played on the slot's Spine child before its frames. None: the frames.")]
     [SerializeField] private SkeletonDataAsset[] symbolSpines;
 
     [Header("Effects")]
-    [Tooltip("The burst each destroyed symbol plays.")]
+    [Tooltip("The burst a destroyed symbol plays when it has no gem frames (Gem Frames above).")]
     [SerializeField] private Sprite[] glassEffectFrames;
     [Tooltip("Optional: the blast an activated wild plays as it explodes, by wild kind — 0 Unstable, 1 Shattering, 2 Shocking, 3 Persisting. Played on the wild's slot, at the glass burst's size.")]
     [SerializeField] private SymbolFrames[] wildBlastFrames;
@@ -135,6 +265,9 @@ public class GridView : MonoBehaviour
 
     private bool isQuickSpinMode;
     private bool isSlamStopRequested;
+    private Material cellNumberMaterial;
+    // The spin's result is down: STOP does nothing more until the next spin (owner, 2026-12-23).
+    private bool isLanded = true;
 
     // From the init (Configure). Nothing is drawn before it, nor if the wiring doesn't match it.
     private bool isConfigured;
@@ -187,6 +320,24 @@ public class GridView : MonoBehaviour
     private readonly List<GameObject> watermarkObjects = new List<GameObject>(108);
 
     private WaitForSeconds waitWinPulse;
+    private WaitForSeconds waitWildWindUp;
+    private WaitForSeconds waitShatteringStep;
+    private WaitForSeconds waitLightningStep;
+    private WaitForSeconds waitLightningHold;
+    private WaitForSeconds waitPhaseTotalLead;
+    private WaitForSeconds waitCellNumberFade;
+    // The phase total on show (its hold and shrink), when it appeared (-1: none), its own scale.
+    private Sequence phaseTotalTween;
+    private float phaseTotalShownAt = -1f;
+    private Vector3 phaseTotalRestScale = Vector3.one;
+    private TMP_FontAsset phaseTotalFont;
+    private Material phaseTotalMaterial;
+    private const string PhaseTotalCharacters = "0123456789.,";
+    private TweenCallback cachedHidePhaseTotal;
+    // The slots showing a burst cell's win until the screen's end.
+    private readonly List<CellView> numberSlots = new List<CellView>(36);
+    // The cells of the wild bursting now, by their distance from it.
+    private readonly List<GridPosition> wildCellsScratch = new List<GridPosition>(12);
     private WaitForSeconds waitExplode;
     private WaitForSeconds waitTransform;
     private Action<CellView> cachedOnSlotBurst;
@@ -219,18 +370,28 @@ public class GridView : MonoBehaviour
         waitWinPulse = new WaitForSeconds(winPulseDuration);
         waitExplode = new WaitForSeconds(explodeDuration);
         waitTransform = new WaitForSeconds(persistingTransformDuration);
+        waitWildWindUp = new WaitForSeconds(isQuickSpinMode ? wildWindUpQuick : wildWindUp);
+        waitShatteringStep = new WaitForSeconds(isQuickSpinMode ? shatteringSpreadStepQuick : shatteringSpreadStep);
+        waitLightningStep = new WaitForSeconds(isQuickSpinMode ? shockingLightningStepQuick : shockingLightningStep);
+        waitLightningHold = new WaitForSeconds(isQuickSpinMode ? shockingLightningHoldQuick : shockingLightningHold);
+        waitPhaseTotalLead = new WaitForSeconds(phaseTotalLead);
+        waitCellNumberFade = new WaitForSeconds(isQuickSpinMode ? cellNumberFadeQuick : cellNumberFade);
     }
 
-    // STOP: the landing finishes at once, every animation jumps to its end and the waits shorten.
-    // Before the result is in it is only noted — the columns land at once when it comes.
+
+    // STOP is for the landing only (owner, 2026-12-23): every column still spinning takes the result
+    // now, so they all land together, each the way a column ends a normal spin. Before the result is
+    // in it is only noted — the columns take it as it comes. Once the board is down the wins play at
+    // their normal pace: the flag clears as the landing ends, and a press after it is ignored (the
+    // screens' isSlamStopRequested branches no longer run).
     internal void RequestSlamStop()
     {
-        if (isSlamStopRequested) return;
+        if (isSlamStopRequested || isLanded) return;
         isSlamStopRequested = true;
 
         if (!isConfigured) return;
 
-        if (landingMatrix != null) LandRemainingColumnsNow();
+        if (landingMatrix != null) TakeResultInEveryColumn();
         CompleteBoardTweens();
 
         for (int c = 0; c < columns; c++)
@@ -250,7 +411,18 @@ public class GridView : MonoBehaviour
     private void Awake()
     {
         RefreshTimingCaches();
-        cachedOnSlotBurst = slot => slot.ResetCell();
+        // A burst slot that leaves its cell's win keeps showing it until the screen's end.
+        cachedOnSlotBurst = slot =>
+        {
+            if (!slot.IsShowingNumber) slot.ResetCell();
+        };
+        cachedHidePhaseTotal = HidePhaseTotal;
+        if (phaseTotalText != null)
+        {
+            phaseTotalRestScale = phaseTotalText.transform.localScale;
+            phaseTotalText.gameObject.SetActive(false);
+            StylePhaseTotal();
+        }
         cachedLowestFirst = (a, b) => a.transform.localPosition.y.CompareTo(b.transform.localPosition.y);
 
         // The cells' places as the owner put them, read before anything moves.
@@ -330,6 +502,7 @@ public class GridView : MonoBehaviour
             resultsTaken[c] = -1;
         }
 
+        StyleCellNumbers();
         isConfigured = true;
         BuildWatermarkLayer();
     }
@@ -427,6 +600,21 @@ public class GridView : MonoBehaviour
         return symbolSprites != null && symbol >= 0 && symbol < symbolSprites.Length ? symbolSprites[symbol] : null;
     }
 
+    // The symbol's glow-and-break frames, or null if it has none (or too few to reach the break).
+    private Sprite[] GetGemFrames(int symbol)
+    {
+        if (symbolGlowBreakFrames == null || symbol < 0 || symbol >= symbolGlowBreakFrames.Length || symbolGlowBreakFrames[symbol] == null) return null;
+        Sprite[] frames = symbolGlowBreakFrames[symbol].frames;
+        return frames != null && gemBreakStart > 0 && frames.Length > gemBreakStart ? frames : null;
+    }
+
+    private float GemFrameFps => isQuickSpinMode ? gemFrameFpsQuick : gemFrameFps;
+
+    private Color GetSymbolGlowColor(int symbol)
+    {
+        return symbolGlowColors != null && symbol >= 0 && symbol < symbolGlowColors.Length ? symbolGlowColors[symbol] : Color.white;
+    }
+
     internal Sprite[] GetSymbolAnimationFrames(int symbol)
     {
         return symbolWinFrames != null && symbol >= 0 && symbol < symbolWinFrames.Length && symbolWinFrames[symbol] != null
@@ -466,6 +654,7 @@ public class GridView : MonoBehaviour
         HideAllSlots();
         ApplyWatermarks(null, instant: false);
         landingMatrix = null;
+        isLanded = false;
 
         for (int c = 0; c < columns; c++)
         {
@@ -628,11 +817,8 @@ public class GridView : MonoBehaviour
             }
         }
 
-        if (!isSlamStopRequested)
-        {
-            AudioManager.Instance?.PlayReelStop();
-            if (column == columns - 1) AudioManager.Instance?.StopSpinLoop();
-        }
+        AudioManager.Instance?.PlayReelStop();
+        if (!AnyColumnBusy()) AudioManager.Instance?.StopSpinLoop();
     }
 
     private int RowOfLandingItem(int column, Image item)
@@ -644,27 +830,13 @@ public class GridView : MonoBehaviour
         return -1;
     }
 
-    // STOP while landing: every column still spinning or landing is put down at once.
-    private void LandRemainingColumnsNow()
+    // STOP: every column still spinning and not yet taking the result starts taking it, so they all
+    // come down together; a column already taking it or landing carries on.
+    private void TakeResultInEveryColumn()
     {
         for (int c = 0; c < columns; c++)
         {
-            if (columnState[c] == ColumnState.Idle) continue;
-
-            Image[] items = columnItems[c];
-            for (int i = 0; i < items.Length; i++) items[i].transform.DOKill();
-
-            if (columnState[c] == ColumnState.Spinning)
-            {
-                // Any items will do: none of it is seen moving.
-                for (int r = 0; r < rows; r++)
-                {
-                    landingItems[c, r] = items[r];
-                    SetItemSymbol(items[r], landingMatrix[c, r]);
-                }
-                columnState[c] = ColumnState.Landing;
-            }
-            FinishLanding(c);
+            if (columnState[c] == ColumnState.Spinning && resultsTaken[c] < 0) resultsTaken[c] = 0;
         }
     }
 
@@ -704,16 +876,16 @@ public class GridView : MonoBehaviour
             if (isSlamStopRequested) break;
             resultsTaken[c] = 0;
         }
+        // A STOP before or during the stagger: the columns still waiting all take the result now.
+        if (isSlamStopRequested) TakeResultInEveryColumn();
 
-        while (AnyColumnBusy())
-        {
-            if (isSlamStopRequested) LandRemainingColumnsNow();
-            else yield return null;
-        }
+        while (AnyColumnBusy()) yield return null;
 
-        bool wasSlam = isSlamStopRequested;
-        if (wasSlam) AudioManager.Instance?.PlayReelStop();
-        yield return wasSlam ? WaitSlamStopEnd : WaitInitialDropEnd;
+        yield return isSlamStopRequested ? WaitSlamStopEnd : WaitInitialDropEnd;
+
+        // Down: the wins play at their normal pace, STOP or not.
+        isSlamStopRequested = false;
+        isLanded = true;
     }
 
     private bool AnyColumnBusy()
@@ -729,8 +901,9 @@ public class GridView : MonoBehaviour
 
     #region A screen
 
-    // One screen: its watermarks show; each pay phase in turn plays on the animation slots (pulse, its
-    // win, x10 / x100, a wild's blast) and its cells burst; explosions that destroyed nothing; the
+    // One screen: its watermarks show; each pay phase in turn plays on the animation slots (the groups
+    // glow one group at a time; any other phase pulses; its win, x10 / x100, a wild's blast) and its
+    // cells burst, all together; explosions that destroyed nothing; the
     // same-type pairs' wilds turn into Persisting Wilds; the watermarks swap; then the survivors fall
     // and the refill comes in. onPhaseDestroyed is told each pay phase as its cells burst (the meter).
     internal IEnumerator PlayTumbleStepSequence(TumbleStep step, Action<PayPhase> onPhaseDestroyed = null)
@@ -751,54 +924,58 @@ public class GridView : MonoBehaviour
         for (int p = 0; p < step.PayPhases.Count; p++)
         {
             PayPhase phase = step.PayPhases[p];
-
-            // 1. Pulse the phase's cells on their slots, with its win
             AudioManager.Instance?.PlayWinPresentationStart();
-            CollectPulseCells(step, phase);
 
-            bool hasLabel = phase.Cells.Count > 0;
-            GridPosition labelPos = hasLabel ? phase.Cells[phase.Cells.Count / 2].Position : default;
+            if (phase.Kind == PayPhaseKind.Explosion && phase.Wild != null)
+            {
+                // A wild's turn: it and its pattern burst (its own steps 1-3)
+                yield return BurstWild(phase, onPhaseDestroyed);
+                continue;
+            }
 
+            if (phase.Kind == PayPhaseKind.Groups && step.Groups.Count > 0)
+            {
+                // 1. The groups glow one at a time, each settling before the next
+                yield return GlowGroups(step, phase);
+            }
+            else
+            {
+                // 1. Pulse the phase's cells on their slots, with its win
+                CollectPulseCells(step, phase);
+
+                for (int i = 0; i < phaseCellsScratch.Count; i++) PulseSlot(phaseCellsScratch[i], 0);
+
+                // The server's x10 / x100 on the cells that pay it
+                for (int i = 0; i < phase.Cells.Count; i++) ShowCellMultiplier(phase.Cells[i]);
+
+                // An explosion: the wild's blast
+                if (phase.Kind == PayPhaseKind.Explosion && phase.Wild != null) PlayWildBlast(phase.Wild);
+
+                yield return isSlamStopRequested ? WaitSlamMicro : waitWinPulse;
+            }
+
+            // 2. The cells that pulsed and stay go back to the board — except a wild still to burst on
+            // this screen, which waits on its slot, shaking
             for (int i = 0; i < phaseCellsScratch.Count; i++)
             {
                 GridPosition pos = phaseCellsScratch[i];
-                double amountToShow = hasLabel && pos.Matches(labelPos) ? phase.Win : 0;
-                PulseSlot(pos, amountToShow);
+                if (PhaseDestroys(phase, pos)) continue;
+                if (IsWildStillToBurst(step, p, pos)) ShakeSlot(pos);
+                else HideSlot(pos, restoreItem: true);
             }
 
-            // The server's x10 / x100 on the cells that pay it
-            for (int i = 0; i < phase.Cells.Count; i++)
-            {
-                DestroyedCell destroyed = phase.Cells[i];
-                if (destroyed.Multiplier <= 1) continue;
-                CellView slot = ShowSlot(destroyed.Position);
-                if (slot != null) slot.ShowMultiplier(destroyed.Multiplier);
-            }
+            // 3. The phase's total appears over the board, then its cells burst on their slots, each
+            // leaving its win; their items go back to the buffer
+            ShowPhaseTotal(phase.Win);
+            if (phaseTotalShownAt >= 0f && !isSlamStopRequested) yield return waitPhaseTotalLead;
 
-            // An explosion: the wild's blast
-            if (phase.Kind == PayPhaseKind.Explosion && phase.Wild != null) PlayWildBlast(phase.Wild);
-
-            yield return isSlamStopRequested ? WaitSlamMicro : waitWinPulse;
-
-            // 2. The cells that pulsed and stay (an activated wild, a Persisting Wild) go back to the board
-            for (int i = 0; i < phaseCellsScratch.Count; i++)
-            {
-                if (!PhaseDestroys(phase, phaseCellsScratch[i])) HideSlot(phaseCellsScratch[i], restoreItem: true);
-            }
-
-            // 3. The phase's cells burst on their slots; their items go back to the buffer
-            for (int i = 0; i < phase.Cells.Count; i++)
-            {
-                GridPosition pos = phase.Cells[i].Position;
-                CellView slot = ShowSlot(pos);
-                if (slot != null)
-                {
-                    slot.PlayExplodeAnimation(glassEffectFrames, cachedOnSlotBurst, GetSymbolAnimationFrames(boardSymbols[pos.Column, pos.Row]));
-                }
-                RemoveFromBoard(pos);
-            }
+            for (int i = 0; i < phase.Cells.Count; i++) BurstCell(phase.Cells[i].Position, phase.Cells[i].Win);
             onPhaseDestroyed?.Invoke(phase);
-            yield return isSlamStopRequested ? WaitSlamExplode : waitExplode;
+
+            // Every wild still to burst on this screen waits, shaking, from the groups' burst on
+            if (phase.Kind == PayPhaseKind.Groups) ShakeWaitingWilds(step, p);
+
+            yield return WaitForPhaseEnd();
         }
 
         // 4. Explosions that destroyed nothing (no pay phase): the wild pulses and blasts all the same
@@ -839,6 +1016,9 @@ public class GridView : MonoBehaviour
         // whatever falls onto those cells gets them.
         ApplyWatermarks(step.NewWatermarks, instant: isSlamStopRequested);
 
+        // The burst cells' numbers fade before anything falls through them
+        yield return FadeCellNumbers();
+
         if (!hasFall) yield break;
 
         // 7. The survivors fall and the refill comes in from the buffer above
@@ -846,6 +1026,361 @@ public class GridView : MonoBehaviour
 
         AudioManager.Instance?.PlayReelStop();
         yield return isSlamStopRequested ? WaitSlamStopEnd : WaitTumbleEnd;
+    }
+
+    // The groups' phase before its burst (WinSequence.mp4, measured 2026-12-23): each group in the
+    // server's order glows for glowPerGroup — a gem plays its glow frames (symbolGlowBreakFrames: it
+    // swells, brightens in its own colour with a halo, and settles); a symbol without them snaps to
+    // glowStartScale and swings to glowPeakScale and back, brightening in its glow colour — then is cut
+    // straight back to rest and the next group starts on the same frame; after the last, straight on to the total and the burst.
+    // The same time per group however many groups (owner, 2026-12-23). A cell in two groups glows with
+    // the first. Leaves the cells in phaseCellsScratch. After STOP: no glows, no waits.
+    private IEnumerator GlowGroups(TumbleStep step, PayPhase phase)
+    {
+        phaseCellsScratch.Clear();
+
+        float perGroup = isQuickSpinMode ? glowPerGroupQuick : glowPerGroup;
+        float swing = isQuickSpinMode ? glowSwingQuick : glowSwing;
+
+        for (int g = 0; g < step.Groups.Count; g++)
+        {
+            List<GridPosition> positions = step.Groups[g].Positions;
+            int first = phaseCellsScratch.Count;
+            for (int i = 0; i < positions.Count; i++)
+            {
+                GridPosition pos = positions[i];
+                if (ContainsPosition(phaseCellsScratch, pos)) continue;
+                phaseCellsScratch.Add(pos);
+
+                CellView slot = ShowSlot(pos);
+                if (slot != null && !isSlamStopRequested)
+                {
+                    int symbol = boardSymbols[pos.Column, pos.Row];
+                    Sprite[] gemFrames = GetGemFrames(symbol);
+                    if (gemFrames != null) slot.PlayGlowFrames(gemFrames, gemBreakStart, GemFrameFps, gemFrameScale, symbolGlowBreakFrames[symbol].shapeScales, GetSymbolGlowColor(symbol), glowPeakAlpha);
+                    else slot.PlayGlow(GetSymbolGlowColor(symbol), glowStartScale, glowPeakScale, swing, glowPeakAlpha);
+                }
+                DestroyedCell destroyed = FindCell(phase, pos);
+                if (destroyed != null) ShowCellMultiplier(destroyed);
+            }
+
+            if (phaseCellsScratch.Count == first) continue;
+            yield return WaitUnlessSlammed(perGroup);
+
+            // Time's up: this group goes straight back to rest, mid-swing
+            for (int i = first; i < phaseCellsScratch.Count; i++)
+            {
+                CellView slot = ShowSlot(phaseCellsScratch[i]);
+                if (slot != null) slot.EndGlow();
+            }
+        }
+
+        if (isSlamStopRequested) yield return WaitSlamMicro;
+    }
+
+    // Waits this long, cut short by STOP.
+    private IEnumerator WaitUnlessSlammed(float seconds)
+    {
+        float until = Time.time + seconds;
+        while (Time.time < until && !isSlamStopRequested) yield return null;
+    }
+
+    // One wild's turn (owner, 2026-12-19): it stops shaking and winds up (its blast frames, if any, and
+    // the x10 / x100 of the cells it pays), then it and its pattern burst — by the server's pattern:
+    //   adjacent8 (Unstable, Persisting): all at once;
+    //   rowAndColumn (Shattering): spreading outward, one step out every shatteringSpreadStep;
+    //   diagonals (Shocking): the lightning runs out along the diagonals covering each cell, holds,
+    //   then all burst together.
+    // The meter is told as the burst starts. A wild that stays (a Persisting Wild not spent) goes back to
+    // the board after. After STOP: no waits, everything at once.
+    private IEnumerator BurstWild(PayPhase phase, Action<PayPhase> onPhaseDestroyed)
+    {
+        WildCell wild = phase.Wild;
+        GridPosition wildPos = wild.Position;
+        bool wildStays = !PhaseDestroys(phase, wildPos);
+
+        // The wind-up
+        CellView wildSlot = ShowSlot(wildPos);
+        if (wildSlot != null) wildSlot.PlayWindUp(isQuickSpinMode ? wildWindUpQuick : wildWindUp);
+        PlayWildBlast(wild);
+        for (int i = 0; i < phase.Cells.Count; i++) ShowCellMultiplier(phase.Cells[i]);
+        if (!isSlamStopRequested) yield return waitWildWindUp;
+
+        onPhaseDestroyed?.Invoke(phase);
+
+        // The pattern's cells, nearest first (the wild itself, when spent, is at distance 0)
+        wildCellsScratch.Clear();
+        for (int i = 0; i < phase.Cells.Count; i++) wildCellsScratch.Add(phase.Cells[i].Position);
+        wildCellsScratch.Sort((a, b) => DistanceFrom(wildPos, a).CompareTo(DistanceFrom(wildPos, b)));
+
+        string pattern = phase.Pattern ?? string.Empty;
+        bool spreads = pattern == "rowAndColumn" || (pattern.Length == 0 && wild.Kind == WildKind.Shattering);
+        bool lightning = pattern == "diagonals" || (pattern.Length == 0 && wild.Kind == WildKind.Shocking);
+
+        if (lightning)
+        {
+            // The lightning runs out from the wild, one diagonal step at a time, covering each cell
+            int reached = 0;
+            for (int i = 0; i < wildCellsScratch.Count; i++)
+            {
+                GridPosition pos = wildCellsScratch[i];
+                int distance = DistanceFrom(wildPos, pos);
+                if (distance == 0) continue;
+                if (distance > reached)
+                {
+                    if (reached > 0 && !isSlamStopRequested) yield return waitLightningStep;
+                    reached = distance;
+                }
+                CellView slot = ShowSlot(pos);
+                if (slot != null) slot.PlayCharge(shockingTint, shockingLightningFrames);
+            }
+            if (!isSlamStopRequested) yield return waitLightningHold;
+        }
+
+        // The wild's total appears with its burst
+        ShowPhaseTotal(phase.Win);
+
+        if (spreads)
+        {
+            // Outward from the wild: everything at one distance together, the next a step later
+            int current = -1;
+            for (int i = 0; i < wildCellsScratch.Count; i++)
+            {
+                GridPosition pos = wildCellsScratch[i];
+                int distance = DistanceFrom(wildPos, pos);
+                if (current >= 0 && distance > current && !isSlamStopRequested) yield return waitShatteringStep;
+                current = distance;
+                BurstCell(pos, CellWin(phase, pos));
+            }
+        }
+        else
+        {
+            for (int i = 0; i < wildCellsScratch.Count; i++) BurstCell(wildCellsScratch[i], CellWin(phase, wildCellsScratch[i]));
+        }
+
+        yield return WaitForPhaseEnd();
+
+        if (wildStays) HideSlot(wildPos, restoreItem: true);
+    }
+
+    // A destroyed cell: its slot plays the burst and keeps showing the cell's win (the server's, if
+    // any) until the screen's end; its item goes back to the column's buffer.
+    private void BurstCell(GridPosition pos, double win)
+    {
+        CellView slot = ShowSlot(pos);
+        if (slot != null)
+        {
+            // A gem with frames breaks with its own (WinSequence.mp4); anything else, the glass burst
+            int symbol = boardSymbols[pos.Column, pos.Row];
+            Sprite[] gemFrames = GetGemFrames(symbol);
+            if (gemFrames != null) slot.PlayBreakAnimation(gemFrames, gemBreakStart, GemFrameFps, gemFrameScale, cachedOnSlotBurst, win);
+            else slot.PlayExplodeAnimation(glassEffectFrames, cachedOnSlotBurst, GetSymbolAnimationFrames(symbol), win);
+            if (win > 0) numberSlots.Add(slot);
+        }
+        RemoveFromBoard(pos);
+    }
+
+    private static double CellWin(PayPhase phase, GridPosition pos)
+    {
+        DestroyedCell cell = FindCell(phase, pos);
+        return cell != null ? cell.Win : 0;
+    }
+
+    // Steps from the wild: along a row or column, or along a diagonal (both the same count).
+    private static int DistanceFrom(GridPosition from, GridPosition to)
+    {
+        return Mathf.Max(Mathf.Abs(to.Column - from.Column), Mathf.Abs(to.Row - from.Row));
+    }
+
+    // A wild whose explosion comes after pay phase phaseIndex on this screen (or destroys nothing, and
+    // so plays after every pay phase).
+    private static bool IsWildStillToBurst(TumbleStep step, int phaseIndex, GridPosition pos)
+    {
+        for (int e = 0; e < step.Explosions.Count; e++)
+        {
+            WildExplosion explosion = step.Explosions[e];
+            if (explosion.Wild == null || !explosion.Wild.Position.Matches(pos)) continue;
+            if (explosion.PayPhaseIndex < 0 || explosion.PayPhaseIndex > phaseIndex) return true;
+        }
+        return false;
+    }
+
+    // Every wild still to burst after pay phase phaseIndex, shaking on its slot.
+    private void ShakeWaitingWilds(TumbleStep step, int phaseIndex)
+    {
+        for (int e = 0; e < step.Explosions.Count; e++)
+        {
+            WildCell wild = step.Explosions[e].Wild;
+            if (wild == null || !InBoard(wild.Position)) continue;
+            if (boardItems[wild.Position.Column, wild.Position.Row] == null) continue;
+            if (IsWildStillToBurst(step, phaseIndex, wild.Position)) ShakeSlot(wild.Position);
+        }
+    }
+
+    private void ShakeSlot(GridPosition pos)
+    {
+        CellView slot = ShowSlot(pos);
+        if (slot != null && !slot.IsShaking) slot.PlayShake(wildShakeAngle);
+    }
+
+    // The phase's total over the board's centre (the server's figure for the phase), as in
+    // WinSequence.mp4: it appears at phaseTotalStartScale, grows to full size at an even speed over
+    // phaseTotalGrowTime, holds phaseTotalHoldTime, shrinks to phaseTotalShrinkTo over
+    // phaseTotalShrinkTime and goes. A new total replaces one still showing. Not after STOP, nor with
+    // no text wired or no win.
+    private void ShowPhaseTotal(double win)
+    {
+        phaseTotalShownAt = -1f;
+        if (phaseTotalText == null || win <= 0 || isSlamStopRequested) return;
+
+        HidePhaseTotal();
+        phaseTotalText.text = phaseTotalText.spriteAsset == null
+            ? win.ToString(SpriteTextFormatter.MoneyFormat)
+            : SpriteTextFormatter.ToSpriteMoney(win);
+
+        Transform target = phaseTotalText.transform;
+        target.localScale = phaseTotalRestScale * phaseTotalStartScale;
+        phaseTotalText.gameObject.SetActive(true);
+
+        phaseTotalTween = DOTween.Sequence()
+            .Append(target.DOScale(phaseTotalRestScale, isQuickSpinMode ? phaseTotalGrowTimeQuick : phaseTotalGrowTime).SetEase(Ease.Linear))
+            .AppendInterval(isQuickSpinMode ? phaseTotalHoldTimeQuick : phaseTotalHoldTime)
+            .Append(target.DOScale(phaseTotalRestScale * phaseTotalShrinkTo, isQuickSpinMode ? phaseTotalShrinkTimeQuick : phaseTotalShrinkTime).SetEase(Ease.Linear))
+            .AppendCallback(cachedHidePhaseTotal)
+            .SetLink(phaseTotalText.gameObject);
+        phaseTotalShownAt = Time.time;
+    }
+
+    // From the total appearing to its shrink starting: the next phase starts then.
+    private float PhaseTotalUntilShrink => isQuickSpinMode
+        ? phaseTotalGrowTimeQuick + phaseTotalHoldTimeQuick
+        : phaseTotalGrowTime + phaseTotalHoldTime;
+
+    // The total in the video's look (stylePhaseTotal): its font built from phaseTotalSourceFont with
+    // 24 px of padding, so the red outline and the outer one (the underlay) reach as far as the video's
+    // (the TMP fonts in the project have 9); one material with both. No file is made: TextMeshPro's
+    // "LiberationSans SDF - Drop Shadow" in Resources keeps the outline + underlay shader variant in the
+    // build.
+    private void StylePhaseTotal()
+    {
+        if (!stylePhaseTotal || phaseTotalText == null) return;
+
+        TMP_FontAsset font = phaseTotalText.font;
+        if (phaseTotalSourceFont != null)
+        {
+            phaseTotalFont = TMP_FontAsset.CreateFontAsset(phaseTotalSourceFont, 90, 24, UnityEngine.TextCore.LowLevel.GlyphRenderMode.SDFAA, 512, 512);
+            if (phaseTotalFont != null)
+            {
+                phaseTotalFont.name = phaseTotalSourceFont.name + " (phase total)";
+                phaseTotalFont.TryAddCharacters(PhaseTotalCharacters);
+                font = phaseTotalFont;
+            }
+            else
+            {
+                Debug.LogWarning($"[GridView] Couldn't build the phase total's font from '{phaseTotalSourceFont.name}' (its import needs Include Font Data); using the text's own.");
+            }
+        }
+        if (font == null || font.material == null) return;
+
+        phaseTotalMaterial = new Material(font.material) { name = font.name + " (phase total)" };
+        phaseTotalMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+        phaseTotalMaterial.SetColor(ShaderUtilities.ID_OutlineColor, phaseTotalOutlineColor);
+        phaseTotalMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, phaseTotalOutlineWidth);
+        phaseTotalMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, phaseTotalFaceDilate);
+        phaseTotalMaterial.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+        phaseTotalMaterial.SetColor(ShaderUtilities.ID_UnderlayColor, phaseTotalUnderlayColor);
+        phaseTotalMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
+        phaseTotalMaterial.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0f);
+        phaseTotalMaterial.SetFloat(ShaderUtilities.ID_UnderlayDilate, phaseTotalUnderlayDilate);
+        phaseTotalMaterial.SetFloat(ShaderUtilities.ID_UnderlaySoftness, phaseTotalUnderlaySoftness);
+        ShaderUtilities.GetPadding(phaseTotalMaterial, false, false);
+
+        if (phaseTotalText.font != font) phaseTotalText.font = font;
+        phaseTotalText.spriteAsset = null;
+        phaseTotalText.fontSharedMaterial = phaseTotalMaterial;
+        phaseTotalText.enableAutoSizing = false;
+        phaseTotalText.fontSize = phaseTotalFontSize;
+        phaseTotalText.characterSpacing = phaseTotalSpacing;
+        phaseTotalText.fontStyle = FontStyles.Normal;
+        phaseTotalText.color = phaseTotalColor;
+        phaseTotalText.textWrappingMode = TextWrappingModes.NoWrap;
+        phaseTotalText.raycastTarget = false;
+    }
+
+    private void HidePhaseTotal()
+    {
+        if (phaseTotalTween != null)
+        {
+            phaseTotalTween.Kill();
+            phaseTotalTween = null;
+        }
+        if (phaseTotalText == null) return;
+        phaseTotalText.gameObject.SetActive(false);
+        phaseTotalText.transform.localScale = phaseTotalRestScale;
+    }
+
+    // After a phase's burst: at least explodeDuration, and until its total starts to shrink. After
+    // STOP: the short slam wait.
+    private IEnumerator WaitForPhaseEnd()
+    {
+        if (isSlamStopRequested)
+        {
+            yield return WaitSlamExplode;
+            yield break;
+        }
+
+        float until = Time.time + explodeDuration;
+        if (phaseTotalShownAt >= 0f) until = Mathf.Max(until, phaseTotalShownAt + PhaseTotalUntilShrink);
+        while (Time.time < until && !isSlamStopRequested) yield return null;
+    }
+
+    // The screen's end: every burst cell's number fades, then its slot goes.
+    private IEnumerator FadeCellNumbers()
+    {
+        if (numberSlots.Count == 0) yield break;
+
+        float duration = isSlamStopRequested ? 0f : (isQuickSpinMode ? cellNumberFadeQuick : cellNumberFade);
+        for (int i = 0; i < numberSlots.Count; i++)
+        {
+            if (numberSlots[i] != null) numberSlots[i].FadeOutNumber(duration);
+        }
+        numberSlots.Clear();
+        if (duration > 0f) yield return waitCellNumberFade;
+    }
+
+    private void ClearCellNumbers()
+    {
+        for (int i = 0; i < numberSlots.Count; i++)
+        {
+            if (numberSlots[i] != null) numberSlots[i].ResetCell();
+        }
+        numberSlots.Clear();
+    }
+
+    // The server's x10 / x100 on a cell that pays it.
+    private void ShowCellMultiplier(DestroyedCell destroyed)
+    {
+        if (destroyed == null || destroyed.Multiplier <= 1) return;
+        CellView slot = ShowSlot(destroyed.Position);
+        if (slot != null) slot.ShowMultiplier(destroyed.Multiplier);
+    }
+
+    private static DestroyedCell FindCell(PayPhase phase, GridPosition pos)
+    {
+        for (int i = 0; i < phase.Cells.Count; i++)
+        {
+            if (phase.Cells[i].Position.Matches(pos)) return phase.Cells[i];
+        }
+        return null;
+    }
+
+    private static bool ContainsPosition(List<GridPosition> list, GridPosition pos)
+    {
+        for (int i = 0; i < list.Count; i++)
+        {
+            if (list[i].Matches(pos)) return true;
+        }
+        return false;
     }
 
     private IEnumerator PlayFall(TumbleStep step)
@@ -991,6 +1526,8 @@ public class GridView : MonoBehaviour
 
     private void HideAllSlots()
     {
+        ClearCellNumbers();
+        HidePhaseTotal();
         if (slots == null) return;
         for (int c = 0; c < columns; c++)
         {
@@ -1294,8 +1831,39 @@ public class GridView : MonoBehaviour
         spinLoopRoutine = null;
     }
 
+    // Every slot's win number in the video's look (styleCellNumbers): one outline material, made here
+    // from the font's own and shared by all the slots (no material file; TextMeshPro's
+    // "LiberationSans SDF - Outline" in Resources keeps the outline's shader variant in the build).
+    private void StyleCellNumbers()
+    {
+        if (!styleCellNumbers || slots == null) return;
+
+        TMP_FontAsset font = cellNumberFont;
+        if (font == null && slots[0, 0] != null) font = slots[0, 0].WinNumberFont;
+        if (font == null || font.material == null) return;
+
+        if (cellNumberMaterial != null) Destroy(cellNumberMaterial);
+        cellNumberMaterial = new Material(font.material) { name = font.name + " (cell numbers)" };
+        cellNumberMaterial.EnableKeyword(ShaderUtilities.Keyword_Outline);
+        cellNumberMaterial.SetColor(ShaderUtilities.ID_OutlineColor, cellNumberOutlineColor);
+        cellNumberMaterial.SetFloat(ShaderUtilities.ID_OutlineWidth, cellNumberOutlineWidth);
+        cellNumberMaterial.SetFloat(ShaderUtilities.ID_FaceDilate, cellNumberFaceDilate);
+        ShaderUtilities.GetPadding(cellNumberMaterial, false, false);
+
+        for (int c = 0; c < columns; c++)
+        {
+            for (int r = 0; r < rows; r++)
+            {
+                if (slots[c, r] != null) slots[c, r].StyleWinNumber(font, cellNumberMaterial, cellNumberSize, cellNumberSpacing, cellNumberColor);
+            }
+        }
+    }
+
     private void OnDestroy()
     {
+        if (cellNumberMaterial != null) Destroy(cellNumberMaterial);
+        if (phaseTotalMaterial != null) Destroy(phaseTotalMaterial);
+        if (phaseTotalFont != null) Destroy(phaseTotalFont);
         KillBoardTweens();
         if (columnItems != null)
         {

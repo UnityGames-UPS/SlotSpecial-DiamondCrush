@@ -33,6 +33,14 @@ public class CellView : MonoBehaviour
     [SerializeField] private Image burstEffectImage;
     [SerializeField] private Sprite candyBurstSprite;
 
+    [Header("Glow")]
+    [Tooltip("GlowShape: an Image child of SymbolImage stretched to fill it, raycast off, saved OFF. While the symbol glows it shows the symbol's still sprite — no halo — scaled to the gem in the current frame, as the shape of the wash.")]
+    [SerializeField] private Image glowShape;
+    [Tooltip("The Mask on GlowShape (Show Mask Graphic off): GlowWhite takes the still gem's shape.")]
+    [SerializeField] private Mask glowMask;
+    [Tooltip("A plain white Image, a child of GlowShape stretched to fill it, raycast off. While the symbol glows it is tinted the symbol's glow colour (GridView) and its alpha rises and falls with the swell.")]
+    [SerializeField] private Image glowWhite;
+
     private const float BurstFps = 45f;
 
     private int currentSymbol = -1;
@@ -47,6 +55,9 @@ public class CellView : MonoBehaviour
     private TweenCallback cachedOnImpact;
     private TweenCallback cachedOnExplodeComplete;
     private TweenCallback cachedOnClearComplete;
+    // A waiting wild's shake: a rattle either way, a pause, again.
+    private Sequence shakeLoop;
+    private TweenCallback cachedResetCell;
 
     private readonly System.Collections.Generic.List<CanvasRenderer> cachedRenderers = new System.Collections.Generic.List<CanvasRenderer>(8);
     private bool isRendererDirty;
@@ -72,6 +83,9 @@ public class CellView : MonoBehaviour
         };
         cachedOnExplodeComplete = () =>
         {
+            // Back to rest, so a number left on the cell sits at its own size
+            rectTransform.localScale = Vector3.one;
+            rectTransform.localRotation = Quaternion.identity;
             if (symbolImage != null)
             {
                 symbolImage.enabled = false;
@@ -92,6 +106,7 @@ public class CellView : MonoBehaviour
             pendingCellComplete = null;
             cb?.Invoke(this);
         };
+        cachedResetCell = ResetCell;
 
         canvasGroup.interactable = false;
         canvasGroup.blocksRaycasts = false;
@@ -101,6 +116,23 @@ public class CellView : MonoBehaviour
         winAmountText.raycastTarget = false;
         multiplierText.textWrappingMode = TextWrappingModes.NoWrap;
         multiplierText.raycastTarget = false;
+    }
+
+    internal TMP_FontAsset WinNumberFont => winAmountText != null ? winAmountText.font : null;
+
+    // The win number's look (GridView.StyleCellNumbers): a plain font in place of the sprite digits,
+    // with the shared outline material. Set the font first: it resets the material.
+    internal void StyleWinNumber(TMP_FontAsset font, Material material, float size, float spacing, Color colour)
+    {
+        if (winAmountText == null) return;
+        if (font != null && winAmountText.font != font) winAmountText.font = font;
+        winAmountText.spriteAsset = null;
+        if (material != null) winAmountText.fontSharedMaterial = material;
+        winAmountText.enableAutoSizing = false;
+        winAmountText.fontSize = size;
+        winAmountText.characterSpacing = spacing;
+        winAmountText.fontStyle = FontStyles.Normal;
+        winAmountText.color = colour;
     }
 
     // The symbol id shown (from the init's symbol table); -1 when empty.
@@ -167,6 +199,197 @@ public class CellView : MonoBehaviour
         {
             pendingComplete = onComplete;
             activeSequence.OnComplete(cachedOnComplete);
+        }
+    }
+
+    // The groups' glow for a symbol without frames (WinSequence.mp4, measured 2026-12-23): the symbol
+    // snaps to startScale, then swings to peakScale and back, swing seconds each way at an even speed,
+    // over and over until EndGlow. glowWhite, masked to the symbol's still shape and tinted colour — a
+    // light version of the gem's own colour, so it brightens in its colour instead of washing white —
+    // follows the swing: clear at startScale, peakAlpha at peakScale. Without GlowShape wired, only the
+    // swing.
+    internal void PlayGlow(Color colour, float startScale, float peakScale, float swing, float peakAlpha)
+    {
+        KillActiveTweens();
+        if (transform.parent != null && transform.GetSiblingIndex() < transform.parent.childCount - 1)
+        {
+            transform.SetAsLastSibling();
+        }
+
+        rectTransform.localScale = Vector3.one * startScale;
+
+        bool tint = peakAlpha > 0f && StartWash(baseSymbolSprite, colour);
+
+        float d = Mathf.Max(0.01f, swing);
+        activeSequence = DOTween.Sequence();
+        activeSequence.Append(rectTransform.DOScale(peakScale, d).SetEase(Ease.Linear));
+        if (tint) activeSequence.Join(glowWhite.DOFade(peakAlpha, d).SetEase(Ease.Linear));
+        activeSequence.SetLoops(-1, LoopType.Yoyo);
+    }
+
+    // The groups' glow from the gem's own frames (Graphics/Animations/DiamondCrush): frames 0 to
+    // glowCount - 1, once, at fps — it swells with a soft halo, shrinks back and rests — on the symbol
+    // image scaled by frameScale (the frames draw the gem at 90% of its board sprite). The frames
+    // lighten the gem far less than the video (brightness +6% against +33%), so the wash is laid over
+    // them as in the code glow: glowWhite, tinted colour, masked to the still sprite (no halo) on
+    // GlowShape, which is scaled to the gem in each frame (shapeScales, measured by Board Setup); its
+    // alpha follows the swell — clear at rest, peakAlpha at the largest frame. No shapeScales or no
+    // GlowShape: the frames alone. The last glow frame holds until EndGlow.
+    internal void PlayGlowFrames(Sprite[] frames, int glowCount, float fps, float frameScale, float[] shapeScales, Color colour, float peakAlpha)
+    {
+        KillActiveTweens();
+        if (transform.parent != null && transform.GetSiblingIndex() < transform.parent.childCount - 1)
+        {
+            transform.SetAsLastSibling();
+        }
+
+        rectTransform.localScale = Vector3.one;
+        symbolImage.enabled = true;
+        symbolImage.transform.localScale = Vector3.one * frameScale;
+        symbolImage.sprite = frames[0];
+
+        int count = Mathf.Min(glowCount, frames.Length);
+        bool wash = peakAlpha > 0f && shapeScales != null && shapeScales.Length >= count && StartWash(baseSymbolSprite, colour);
+        if (wash) ShowWashAt(shapeScales, 0, count, peakAlpha);
+
+        if (gameObject.activeInHierarchy)
+        {
+            activeAnimRoutine = StartCoroutine(GlowFramesRoutine(frames, count, fps, wash ? shapeScales : null, peakAlpha));
+        }
+    }
+
+    private IEnumerator GlowFramesRoutine(Sprite[] frames, int count, float fps, float[] shapeScales, float peakAlpha)
+    {
+        if (count <= 0 || fps <= 0f) yield break;
+
+        int last = count - 1;
+        int shown = 0;
+        float elapsed = 0f;
+        while (shown < last)
+        {
+            yield return null;
+            elapsed += Time.deltaTime;
+            int index = Mathf.Min((int)(elapsed * fps), last);
+            if (index == shown) continue;
+            shown = index;
+            symbolImage.sprite = frames[index];
+            if (shapeScales != null) ShowWashAt(shapeScales, index, count, peakAlpha);
+        }
+        activeAnimRoutine = null;
+    }
+
+    // The wash's shape and colour on: GlowShape shows the still sprite, its Mask on, GlowWhite tinted
+    // colour, clear. False when GlowShape isn't wired or there is no still sprite.
+    private bool StartWash(Sprite stillSprite, Color colour)
+    {
+        if (glowShape == null || glowMask == null || glowWhite == null || stillSprite == null) return false;
+
+        glowShape.sprite = stillSprite;
+        glowShape.transform.localScale = Vector3.one;
+        glowMask.showMaskGraphic = false;
+        glowMask.enabled = true;
+        glowShape.gameObject.SetActive(true);
+        glowWhite.color = new Color(colour.r, colour.g, colour.b, 0f);
+        glowWhite.gameObject.SetActive(true);
+        MarkRenderersDirty();
+        return true;
+    }
+
+    // Frame index of count: the shape at that frame's gem size; the wash's alpha by how far the gem has
+    // swollen (0 at the first frame's size, peakAlpha at the largest).
+    private void ShowWashAt(float[] shapeScales, int index, int count, float peakAlpha)
+    {
+        float rest = shapeScales[0];
+        float peak = rest;
+        for (int i = 1; i < count; i++) peak = Mathf.Max(peak, shapeScales[i]);
+
+        float scale = shapeScales[index];
+        glowShape.transform.localScale = new Vector3(scale, scale, 1f);
+        float swell = peak > rest ? Mathf.Clamp01((scale - rest) / (peak - rest)) : 0f;
+        Color c = glowWhite.color;
+        c.a = peakAlpha * swell;
+        glowWhite.color = c;
+    }
+
+    // The group's time is up: straight back to rest, mid-swing, as in the reference (no settle) — the
+    // code glow or the frames. Only the glow stops: a multiplier still popping in (ShowMultiplier)
+    // carries on.
+    internal void EndGlow()
+    {
+        if (activeSequence != null && activeSequence.IsActive()) activeSequence.Kill();
+        activeSequence = null;
+        if (activeAnimRoutine != null)
+        {
+            StopCoroutine(activeAnimRoutine);
+            activeAnimRoutine = null;
+        }
+        StopGlow();
+        rectTransform.localScale = Vector3.one;
+        symbolImage.transform.localScale = Vector3.one;
+        if (baseSymbolSprite != null) symbolImage.sprite = baseSymbolSprite;
+    }
+
+    internal bool IsShaking => shakeLoop != null && shakeLoop.IsActive();
+
+    // A wild waiting for its turn (owner, 2026-12-19): it rattles either way by angle degrees, pauses
+    // and rattles again, until its turn (PlayWindUp), it goes back to the board (ResetCell) or STOP.
+    internal void PlayShake(float angle)
+    {
+        KillActiveTweens();
+        rectTransform.localScale = Vector3.one;
+        rectTransform.localRotation = Quaternion.identity;
+
+        shakeLoop = DOTween.Sequence();
+        shakeLoop.Append(rectTransform.DOLocalRotate(new Vector3(0f, 0f, angle), 0.05f).SetEase(Ease.OutQuad));
+        shakeLoop.Append(rectTransform.DOLocalRotate(new Vector3(0f, 0f, -angle), 0.10f).SetEase(Ease.InOutQuad));
+        shakeLoop.Append(rectTransform.DOLocalRotate(new Vector3(0f, 0f, angle * 0.5f), 0.08f).SetEase(Ease.InOutQuad));
+        shakeLoop.Append(rectTransform.DOLocalRotate(Vector3.zero, 0.05f).SetEase(Ease.OutQuad));
+        shakeLoop.AppendInterval(0.18f);
+        shakeLoop.SetLoops(-1, LoopType.Restart);
+    }
+
+    // A wild's turn: it stops shaking and pops up, ready to burst.
+    internal void PlayWindUp(float duration)
+    {
+        KillActiveTweens();
+        if (transform.parent != null && transform.GetSiblingIndex() < transform.parent.childCount - 1)
+        {
+            transform.SetAsLastSibling();
+        }
+
+        float d = Mathf.Max(0.05f, duration);
+        activeSequence = DOTween.Sequence();
+        activeSequence.Append(rectTransform.DOScale(1.3f, d * 0.6f).SetEase(Ease.OutBack));
+        activeSequence.Append(rectTransform.DOScale(1.15f, d * 0.4f).SetEase(Ease.InOutQuad));
+    }
+
+    // A cell the green lightning has reached: it turns tint, with the lightning's frames over it when
+    // there are any, until it bursts.
+    internal void PlayCharge(Color tint, Sprite[] lightningFrames)
+    {
+        symbolImage.color = tint;
+        rectTransform.DOKill();
+        rectTransform.localScale = Vector3.one;
+        rectTransform.DOPunchScale(new Vector3(0.12f, 0.12f, 0f), 0.15f, 6, 0.5f);
+        PlayBlastEffect(lightningFrames, 1f);
+    }
+
+    private void StopShake()
+    {
+        if (shakeLoop == null) return;
+        shakeLoop.Kill();
+        shakeLoop = null;
+        if (rectTransform != null) rectTransform.localRotation = Quaternion.identity;
+    }
+
+    // The wash off: GlowShape (with its Mask and GlowWhite) goes (the mask costs draw calls, so it is
+    // on only while glowing).
+    private void StopGlow()
+    {
+        if (glowShape != null && glowShape.gameObject.activeSelf)
+        {
+            glowShape.gameObject.SetActive(false);
+            glowShape.transform.localScale = Vector3.one;
         }
     }
 
@@ -253,7 +476,9 @@ public class CellView : MonoBehaviour
         activeSequence.Append(rectTransform.DOScale(Vector3.one, duration * 0.30f).SetEase(Ease.OutQuad));
     }
 
-    internal void PlayExplodeAnimation(Sprite[] burstFrames, Action<CellView> onComplete, Sprite[] symbolFrames = null)
+    // The burst. numberToLeave > 0: the cell's win appears as the symbol goes, and stays (IsShowingNumber)
+    // after the burst until FadeOutNumber or ResetCell (the reference video, 2026-12-22).
+    internal void PlayExplodeAnimation(Sprite[] burstFrames, Action<CellView> onComplete, Sprite[] symbolFrames = null, double numberToLeave = 0)
     {
         KillActiveTweens();
 
@@ -262,6 +487,17 @@ public class CellView : MonoBehaviour
         HideSpine();
 
         activeSequence = DOTween.Sequence();
+
+        if (numberToLeave > 0)
+        {
+            winAmountText.text = FormatWinAmount(numberToLeave);
+            winAmountText.rectTransform.anchoredPosition = Vector2.zero;
+            winAmountText.transform.localScale = Vector3.zero;
+            winAmountText.gameObject.SetActive(true);
+            MarkRenderersDirty();
+            activeSequence.Insert(0.12f, winAmountText.transform.DOScale(1f, 0.15f).SetEase(Ease.OutBack));
+        }
+
 
         // 1. Symbol pops up slightly, then shrinks to zero
         activeSequence.Append(symbolImage.transform.DOScale(1.25f, 0.08f).SetEase(Ease.OutQuad));
@@ -286,6 +522,54 @@ public class CellView : MonoBehaviour
 
         pendingCellComplete = onComplete;
         activeSequence.OnComplete(cachedOnExplodeComplete);
+    }
+
+    // The burst of a gem with frames (WinSequence.mp4): its break frames, from breakStart to the end,
+    // once at fps on the symbol image scaled by frameScale; the cell's win appears underneath
+    // (winAmountText is the cell's first child) a frame in, as the gem cracks, and the shards fly over
+    // it. Then the symbol image goes. As PlayExplodeAnimation: the number stays (IsShowingNumber) until
+    // FadeOutNumber or ResetCell, and onComplete is told at the end.
+    internal void PlayBreakAnimation(Sprite[] frames, int breakStart, float fps, float frameScale, Action<CellView> onComplete, double numberToLeave = 0)
+    {
+        KillActiveTweens();
+
+        winAmountText.gameObject.SetActive(false);
+        multiplierText.gameObject.SetActive(false);
+        HideSpine();
+        burstEffectImage.enabled = false;
+
+        rectTransform.localScale = Vector3.one;
+        rectTransform.localRotation = Quaternion.identity;
+        symbolImage.enabled = true;
+        symbolImage.transform.localScale = Vector3.one * frameScale;
+        symbolImage.sprite = frames[breakStart];
+
+        float rate = Mathf.Max(1f, fps);
+        int count = frames.Length - breakStart;
+
+        activeSequence = DOTween.Sequence();
+        activeSequence.AppendInterval(count / rate);
+
+        if (numberToLeave > 0)
+        {
+            winAmountText.text = FormatWinAmount(numberToLeave);
+            winAmountText.rectTransform.anchoredPosition = Vector2.zero;
+            winAmountText.transform.localScale = Vector3.zero;
+            winAmountText.gameObject.SetActive(true);
+            MarkRenderersDirty();
+            activeSequence.Insert(1f / rate, winAmountText.transform.DOScale(1f, 0.15f).SetEase(Ease.OutBack));
+        }
+
+        if (gameObject.activeInHierarchy) activeAnimRoutine = StartCoroutine(BreakFramesRoutine(frames, breakStart, count, rate));
+
+        pendingCellComplete = onComplete;
+        activeSequence.OnComplete(cachedOnExplodeComplete);
+    }
+
+    private IEnumerator BreakFramesRoutine(Sprite[] frames, int first, int count, float fps)
+    {
+        yield return PlayFrameRange(symbolImage, frames, first, count, fps, float.MaxValue);
+        activeAnimRoutine = null;
     }
 
     internal void PlayFallAnimation(Vector2 targetAnchoredPos, float duration, Action onComplete, float delay = 0f, Sprite[] animFrames = null)
@@ -470,8 +754,17 @@ public class CellView : MonoBehaviour
     /// </summary>
     private IEnumerator PlayFramesOnce(Image target, Sprite[] frames, float fps, float maxDuration)
     {
-        float total = Mathf.Min(frames.Length / fps, maxDuration);
-        int lastFrame = Mathf.Min(frames.Length, Mathf.CeilToInt(total * fps)) - 1;
+        return PlayFrameRange(target, frames, 0, frames.Length, fps, maxDuration);
+    }
+
+    // The same for count frames from first (the gems' glow, then their break, are one sequence).
+    private IEnumerator PlayFrameRange(Image target, Sprite[] frames, int first, int count, float fps, float maxDuration)
+    {
+        count = Mathf.Min(count, frames.Length - first);
+        if (count <= 0 || fps <= 0f) yield break;
+
+        float total = Mathf.Min(count / fps, maxDuration);
+        int lastFrame = Mathf.Min(count, Mathf.CeilToInt(total * fps)) - 1;
         int shown = -1;
         float elapsed = 0f;
 
@@ -480,14 +773,32 @@ public class CellView : MonoBehaviour
             int index = Mathf.Min((int)(elapsed * fps), lastFrame);
             if (index != shown && target != null)
             {
-                target.sprite = frames[index];
+                target.sprite = frames[first + index];
                 shown = index;
             }
             yield return null;
             elapsed += Time.deltaTime;
         }
 
-        if (shown != lastFrame && target != null) target.sprite = frames[lastFrame];
+        if (shown != lastFrame && target != null) target.sprite = frames[first + lastFrame];
+    }
+
+    // A burst cell still showing its win.
+    internal bool IsShowingNumber => winAmountText != null && winAmountText.gameObject.activeSelf && currentSymbol >= 0;
+
+    // The screen's end: the number left on the cell fades, then the slot is reset. 0: at once.
+    internal void FadeOutNumber(float duration)
+    {
+        KillActiveTweens();
+        if (duration <= 0f || !gameObject.activeInHierarchy)
+        {
+            ResetCell();
+            return;
+        }
+
+        activeSequence = DOTween.Sequence();
+        activeSequence.Append(canvasGroup.DOFade(0f, duration).SetEase(Ease.InQuad));
+        activeSequence.OnComplete(cachedResetCell);
     }
 
     internal void ResetCell()
@@ -514,6 +825,8 @@ public class CellView : MonoBehaviour
     internal void CompleteAnimation()
     {
         HideSpine();
+        StopGlow();
+        StopShake();
         if (activeAnimRoutine != null)
         {
             StopCoroutine(activeAnimRoutine);
@@ -532,6 +845,7 @@ public class CellView : MonoBehaviour
         }
         if (baseSymbolSprite != null) symbolImage.sprite = baseSymbolSprite;
         symbolImage.enabled = true;
+        symbolImage.transform.localScale = Vector3.one;
         rectTransform.localScale = Vector3.one;
         rectTransform.localRotation = Quaternion.identity;
         canvasGroup.alpha = 1f;
@@ -539,6 +853,8 @@ public class CellView : MonoBehaviour
 
     private void KillActiveTweens()
     {
+        StopGlow();
+        StopShake();
         pendingComplete = null;
         pendingImpact = null;
         pendingCellComplete = null;

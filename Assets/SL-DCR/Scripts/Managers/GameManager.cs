@@ -95,6 +95,10 @@ public class GameManager : MonoBehaviour
     private Coroutine spinCoroutine;
     // OnPayPhaseDestroyed, made once: GridView calls it every pay phase.
     private System.Action<PayPhase> onPayPhaseDestroyed;
+    // The base game's running win: the server's pay-phase wins shown so far this spin, in the win box
+    // as each phase bursts (the reference video, owner 2026-12-22). The server's grandTotalWin replaces
+    // it once the board settles.
+    private double spinRunningWin;
     private bool stopRequested;
     private bool waitingForSpecialWin;
 
@@ -128,7 +132,6 @@ public class GameManager : MonoBehaviour
         if (meterView != null)
         {
             meterView.Configure(gameConfig);
-            meterView.SetQuickSpinMode(IsQuickBoard());
             meterView.ShowSectionValues(currentBetAmount);
         }
 
@@ -248,9 +251,11 @@ public class GameManager : MonoBehaviour
         StartSpin();
     }
 
-    // STOP while waiting for the result (Spinning) or while the board plays (Stopping): the board
-    // slams — every animation jumps to its end and the waits shorten (GridView.RequestSlamStop). A
-    // press before the result is kept and applied as the board starts.
+    // STOP while waiting for the result (Spinning) or while the board plays (Stopping): the columns
+    // all land together, as a normal spin ends (GridView.RequestSlamStop). It is for the landing only
+    // (owner, 2026-12-23): the wins and the meter then play at their normal pace, and a press once
+    // the board is down does nothing. A press before the result is kept and applied as the board
+    // starts.
     internal void RequestStop()
     {
         if (currentState == GameState.Spinning || currentState == GameState.Stopping)
@@ -268,7 +273,6 @@ public class GameManager : MonoBehaviour
                 if (currentState == GameState.Stopping)
                 {
                     if (gridView != null) gridView.RequestSlamStop();
-                    if (meterView != null) meterView.RequestSlamStop();
                 }
             }
         }
@@ -310,7 +314,6 @@ public class GameManager : MonoBehaviour
             gridView.ResetSlamStop();
             gridView.BeginSpin();
         }
-        if (meterView != null) meterView.ResetSlamStop();
 
         socketManager.SendSpinRequest(currentBetIndex);
 
@@ -332,12 +335,12 @@ public class GameManager : MonoBehaviour
 
         currentState = GameState.Stopping;
         SpinResult result = lastResult;
+        spinRunningWin = 0;
 
         // The meter starts empty as the new board drops in, its values at the bet the server played
         // (in a free game, the triggering game's bet).
         if (meterView != null)
         {
-            if (stopRequested) meterView.RequestSlamStop();
             meterView.ResetMeter();
             meterView.ShowSectionValues(result.meterBet);
         }
@@ -360,10 +363,19 @@ public class GameManager : MonoBehaviour
         OnBoardSettled();
     }
 
-    // A pay phase's cells burst: the meter lights up to the server's slice count after it.
+    // A pay phase's cells burst: the meter lights up to the server's slice count after it, and in the
+    // base game the win box steps up by the phase's win (the server's). The free games keep AT's win box
+    // (the round's total, counted up at each game's end) until they are reworked.
     private void OnPayPhaseDestroyed(PayPhase phase)
     {
-        if (meterView != null && phase != null) meterView.LightTo(phase.MeterSlicesAfter);
+        if (phase == null) return;
+        if (meterView != null) meterView.LightTo(phase.MeterSlicesAfter);
+
+        if (!isInFreeSpins && phase.Win > 0)
+        {
+            spinRunningWin += phase.Win;
+            uiManager.SetWinDisplay(spinRunningWin);
+        }
     }
 
     private void OnBoardSettled()
@@ -371,6 +383,16 @@ public class GameManager : MonoBehaviour
         // Safety net: the board's last column cuts the spin loop as it lands, but not after a slam
         // stop. No-ops when already stopped.
         AudioManager.Instance?.StopSpinLoop();
+
+        // The running win ends on the server's own figure (a difference is logged, never kept).
+        if (!isInFreeSpins && lastResult != null && spinRunningWin > 0)
+        {
+            if (System.Math.Abs(spinRunningWin - lastResult.winAmount) > 0.005)
+            {
+                Debug.LogWarning($"[GameManager] The pay phases' wins add up to {spinRunningWin:0.00} but the server's grandTotalWin is {lastResult.winAmount:0.00} — showing the server's.");
+            }
+            uiManager.SetWinDisplay(lastResult.winAmount);
+        }
 
         if (lastResult != null)
         {
@@ -591,7 +613,6 @@ public class GameManager : MonoBehaviour
     {
         currentSpinSpeed = speed;
         if (gridView != null) gridView.SetQuickSpinMode(IsQuickBoard());
-        if (meterView != null) meterView.SetQuickSpinMode(IsQuickBoard());
     }
 
     // The board has two paces (Sweet Bonanza's): normal, and quick for Turbo and Quick Spin alike.

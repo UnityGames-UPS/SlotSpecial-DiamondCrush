@@ -1,5 +1,4 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
@@ -15,6 +14,12 @@ using UnityEngine.UI;
 // GameManager drives it: Configure / ShowSectionValues on init and on a bet change, ResetMeter as a
 // game's board drops in, LightTo as each pay phase's cells burst (GridView reports it), ShowLit with
 // the result's own figure once the board settles.
+//
+// As in the reference (owner, 2026-12-23): each burst fills the meter up to its new point at once,
+// and it waits there for the next one. The section the meter is in — the highest with a slice lit —
+// is the current one: its label shows the reached sprite font and breathes (grows and shrinks, over
+// and over) until the meter moves on; every other label shows the normal sprite font, at rest.
+// Emptying the meter puts every label back.
 public class MeterView : MonoBehaviour
 {
     // What a section's label shows (owner to choose, ToDo "Rules to settle"). Public only so the Inspector can
@@ -46,13 +51,17 @@ public class MeterView : MonoBehaviour
     [Tooltip("What the section labels show: the value at bet 1 (the server's display value) or the cash a slice pays at the current bet.")]
     [SerializeField] private ValueDisplay valueDisplay = ValueDisplay.AtReferenceBet;
 
-    [Header("Timings")]
-    [Tooltip("The time between two slices lighting.")]
-    [SerializeField] private float sliceInterval = 0.03f;
-    [Tooltip("The longest a pay phase's slices take to light, at the normal pace (about the board's burst).")]
-    [SerializeField] private float maxLightDuration = 0.35f;
-    [Tooltip("The same at the quick pace (Turbo / Quick Spin).")]
-    [SerializeField] private float maxLightDurationQuick = 0.15f;
+    [Header("Label Fonts")]
+    [Tooltip("The labels' sprite font (white): sprites 0-9 the digits, 10 the decimal point (SpriteGlyphTable.md). Empty: each label keeps its own (plain text when it has none).")]
+    [SerializeField] private TMP_SpriteAsset labelSprites;
+    [Tooltip("The current section's label sprite font (yellow), laid out like the one above. Empty: the current label keeps the normal font.")]
+    [SerializeField] private TMP_SpriteAsset reachedLabelSprites;
+
+    [Header("Current Label Breathing")]
+    [Tooltip("How big the current section's label grows at the top of each breath (1 = no breathing). Reference: about 1.33.")]
+    [SerializeField] private float breathScale = 1.33f;
+    [Tooltip("One whole breath, up and back down, in seconds. Reference: about 1.03.")]
+    [SerializeField] private float breathPeriod = 1.03f;
 
     // The init's sections, bottom first.
     private readonly List<MeterSection> sectionConfigs = new List<MeterSection>(12);
@@ -60,10 +69,11 @@ public class MeterView : MonoBehaviour
     private int[] sectionStart = Array.Empty<int>();
 
     private int shownSlices;
-    private int targetSlices;
-    private Coroutine lightRoutine;
-    private bool isQuickSpinMode;
-    private bool isSlamStopRequested;
+    // The section the meter is in: the highest with a slice lit (-1: empty).
+    private int currentSection = -1;
+    // Each label's own scale and normal sprite font, taken when configured.
+    private Vector3[] labelBaseScales = Array.Empty<Vector3>();
+    private TMP_SpriteAsset[] labelBaseSprites = Array.Empty<TMP_SpriteAsset>();
     private bool isConfigured;
 
     // The meter's sections from the init. Call once the init is in, before anything is shown.
@@ -84,6 +94,20 @@ public class MeterView : MonoBehaviour
         if (slotCount != sectionConfigs.Count)
         {
             Debug.LogError($"[MeterView] The init has {sectionConfigs.Count} meter sections but {slotCount} are wired — the extra ones stay empty or unshown.");
+        }
+
+        if (labelBaseScales.Length != slotCount)
+        {
+            labelBaseScales = new Vector3[slotCount];
+            labelBaseSprites = new TMP_SpriteAsset[slotCount];
+            for (int i = 0; i < slotCount; i++)
+            {
+                TMP_Text label = sections[i]?.valueText;
+                if (label == null) continue;
+                labelBaseScales[i] = label.transform.localScale;
+                if (labelSprites != null) label.spriteAsset = labelSprites;
+                labelBaseSprites[i] = label.spriteAsset;
+            }
         }
 
         isConfigured = true;
@@ -114,75 +138,26 @@ public class MeterView : MonoBehaviour
         }
     }
 
-    internal void SetQuickSpinMode(bool isQuick)
-    {
-        isQuickSpinMode = isQuick;
-    }
-
-    // STOP: any lighting jumps to its end, and the rest of the game lights at once.
-    internal void RequestSlamStop()
-    {
-        isSlamStopRequested = true;
-        ShowLit(targetSlices);
-    }
-
-    internal void ResetSlamStop()
-    {
-        isSlamStopRequested = false;
-    }
-
     // Empty: a new game starts at slice 0.
     internal void ResetMeter()
     {
         ShowLit(0);
     }
 
-    // Light up to the server's slice count, one slice at a time (at once after STOP). Never lowers
-    // the meter: only ResetMeter and ShowLit do.
+    // A pay phase's burst: the meter fills up to the server's slice count at once. Never lowers the
+    // meter: only ResetMeter and ShowLit do.
     internal void LightTo(int slicesLit)
     {
-        if (!isConfigured || slicesLit <= targetSlices) return;
-        targetSlices = slicesLit;
-
-        if (isSlamStopRequested || !isActiveAndEnabled)
-        {
-            ShowLit(targetSlices);
-            return;
-        }
-
-        if (lightRoutine == null) lightRoutine = StartCoroutine(LightRoutine());
+        if (!isConfigured || slicesLit <= shownSlices) return;
+        ShowLit(slicesLit);
     }
 
-    // Show this many slices lit at once, stopping any lighting.
+    // Show this many slices lit.
     internal void ShowLit(int slicesLit)
     {
-        if (lightRoutine != null)
-        {
-            StopCoroutine(lightRoutine);
-            lightRoutine = null;
-        }
-
-        targetSlices = Mathf.Max(0, slicesLit);
-        shownSlices = targetSlices;
+        shownSlices = Mathf.Max(0, slicesLit);
         Draw(shownSlices);
-    }
-
-    private IEnumerator LightRoutine()
-    {
-        while (shownSlices < targetSlices)
-        {
-            // Spread what is left over at most the phase's light time, never slower than sliceInterval.
-            int remaining = targetSlices - shownSlices;
-            float maxDuration = isQuickSpinMode ? maxLightDurationQuick : maxLightDuration;
-            float interval = Mathf.Min(sliceInterval, maxDuration / remaining);
-
-            shownSlices++;
-            Draw(shownSlices);
-
-            if (interval > 0f) yield return new WaitForSeconds(interval);
-        }
-
-        lightRoutine = null;
+        SetCurrentSection(SectionOf(shownSlices));
     }
 
     // Each section's fill = its share of the lit slices. Past the last slice every section is full.
@@ -205,6 +180,54 @@ public class MeterView : MonoBehaviour
         }
     }
 
+    // The section the given slice count has reached: the highest with a slice lit, -1 when empty.
+    // Past the last slice it stays the top section.
+    private int SectionOf(int slicesLit)
+    {
+        int section = -1;
+        for (int i = 0; i < sectionConfigs.Count; i++)
+        {
+            if (slicesLit > sectionStart[i] && sectionConfigs[i].slices > 0) section = i;
+        }
+        return section;
+    }
+
+    // The old current label goes back to the normal font at rest; the new one takes the reached font
+    // and starts breathing (Update).
+    private void SetCurrentSection(int section)
+    {
+        if (section == currentSection) return;
+        SetLabelReached(currentSection, false);
+        currentSection = section;
+        SetLabelReached(currentSection, true);
+    }
+
+    private void SetLabelReached(int index, bool reached)
+    {
+        if (index < 0 || index >= labelBaseScales.Length) return;
+        TMP_Text label = sections[index]?.valueText;
+        if (label == null) return;
+
+        label.transform.localScale = labelBaseScales[index];
+
+        // The fonts share their sprite layout, so the label's text stays as it is.
+        TMP_SpriteAsset normal = labelBaseSprites[index];
+        label.spriteAsset = reached && normal != null && reachedLabelSprites != null ? reachedLabelSprites : normal;
+    }
+
+    // The current label breathes on one clock: at rest at the start of each period, breathScale halfway.
+    private void Update()
+    {
+        if (currentSection < 0 || currentSection >= labelBaseScales.Length) return;
+        if (breathScale == 1f || breathPeriod <= 0f) return;
+        TMP_Text label = sections[currentSection]?.valueText;
+        if (label == null) return;
+
+        float phase = Time.time / breathPeriod * 2f * Mathf.PI;
+        float grow = (breathScale - 1f) * (0.5f - 0.5f * Mathf.Cos(phase));
+        label.transform.localScale = labelBaseScales[currentSection] * (1f + grow);
+    }
+
     private static string FormatValue(TMP_Text label, double value)
     {
         if (label.spriteAsset == null) return value.ToString(SpriteTextFormatter.MoneyFormat);
@@ -213,7 +236,11 @@ public class MeterView : MonoBehaviour
 
     private void OnDisable()
     {
-        // A stopped coroutine can't finish its lighting: show where it was going.
-        if (lightRoutine != null) ShowLit(targetSlices);
+        // Back at rest; the current label picks up its breathing again when enabled.
+        if (currentSection >= 0 && currentSection < labelBaseScales.Length)
+        {
+            TMP_Text label = sections[currentSection]?.valueText;
+            if (label != null) label.transform.localScale = labelBaseScales[currentSection];
+        }
     }
 }

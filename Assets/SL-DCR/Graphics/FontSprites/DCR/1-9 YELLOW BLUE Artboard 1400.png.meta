@@ -1,0 +1,507 @@
+fileFormatVersion: 2
+guid: 2c925b6494e0b4fc2b055229438e0206
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -3356625755267570855
+    second: 1-9 YELLOW BLUE Artboard 1400_0
+  - first:
+      213: -5585316923174213183
+    second: 1-9 YELLOW BLUE Artboard 1400_1
+  - first:
+      213: -1927599872944915574
+    second: 1-9 YELLOW BLUE Artboard 1400_2
+  - first:
+      213: 6572481785589998847
+    second: 1-9 YELLOW BLUE Artboard 1400_3
+  - first:
+      213: 6310490785453208937
+    second: 1-9 YELLOW BLUE Artboard 1400_4
+  - first:
+      213: 6325781265289752557
+    second: 1-9 YELLOW BLUE Artboard 1400_5
+  - first:
+      213: 72044471144224266
+    second: 1-9 YELLOW BLUE Artboard 1400_6
+  - first:
+      213: 542062509510061766
+    second: 1-9 YELLOW BLUE Artboard 1400_7
+  - first:
+      213: -8819234235262974807
+    second: 1-9 YELLOW BLUE Artboard 1400_8
+  - first:
+      213: 6170863633984063324
+    second: 1-9 YELLOW BLUE Artboard 1400_9
+  - first:
+      213: 9174203217543602874
+    second: 1-9 YELLOW BLUE Artboard 1400_10
+  - first:
+      213: -747854881231973921
+    second: 1-9 YELLOW BLUE Artboard 1400_11
+  - first:
+      213: -2839554369880226626
+    second: 1-9 YELLOW BLUE Artboard 1400_12
+  - first:
+      213: 5861972150090174213
+    second: 1-9 YELLOW BLUE Artboard 1400_13
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_0
+      rect:
+        serializedVersion: 2
+        x: 62
+        y: 284
+        width: 38
+        height: 55
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9536955e8aeda61d0800000000000000
+      internalID: -3356625755267570855
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_1
+      rect:
+        serializedVersion: 2
+        x: 130
+        y: 285
+        width: 39
+        height: 50
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1c92934c9d7fc72b0800000000000000
+      internalID: -5585316923174213183
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_2
+      rect:
+        serializedVersion: 2
+        x: 202
+        y: 287
+        width: 40
+        height: 46
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a8bb700e02acf35e0800000000000000
+      internalID: -1927599872944915574
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_3
+      rect:
+        serializedVersion: 2
+        x: 277
+        y: 283
+        width: 39
+        height: 50
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ff421da8c55263b50800000000000000
+      internalID: 6572481785589998847
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_4
+      rect:
+        serializedVersion: 2
+        x: 62
+        y: 213
+        width: 43
+        height: 53
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 96570595fed539750800000000000000
+      internalID: 6310490785453208937
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_5
+      rect:
+        serializedVersion: 2
+        x: 136
+        y: 216
+        width: 38
+        height: 49
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: defaa6c9b80b9c750800000000000000
+      internalID: 6325781265289752557
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_6
+      rect:
+        serializedVersion: 2
+        x: 200
+        y: 216
+        width: 40
+        height: 51
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: a0615969014fff000800000000000000
+      internalID: 72044471144224266
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_7
+      rect:
+        serializedVersion: 2
+        x: 275
+        y: 217
+        width: 38
+        height: 49
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 6ce676dfafac58700800000000000000
+      internalID: 542062509510061766
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_8
+      rect:
+        serializedVersion: 2
+        x: 68
+        y: 128
+        width: 35
+        height: 47
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9a4cf287039cb9580800000000000000
+      internalID: -8819234235262974807
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_9
+      rect:
+        serializedVersion: 2
+        x: 147
+        y: 130
+        width: 36
+        height: 45
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c570ffcc7cf43a550800000000000000
+      internalID: 6170863633984063324
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_10
+      rect:
+        serializedVersion: 2
+        x: 220
+        y: 132
+        width: 28
+        height: 34
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ab2aee62831515f70800000000000000
+      internalID: 9174203217543602874
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_11
+      rect:
+        serializedVersion: 2
+        x: 296
+        y: 135
+        width: 28
+        height: 27
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: fd150a4a2f51f95f0800000000000000
+      internalID: -747854881231973921
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_12
+      rect:
+        serializedVersion: 2
+        x: 59
+        y: 56
+        width: 46
+        height: 53
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: eb481ee5850e798d0800000000000000
+      internalID: -2839554369880226626
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: 1-9 YELLOW BLUE Artboard 1400_13
+      rect:
+        serializedVersion: 2
+        x: 137
+        y: 60
+        width: 43
+        height: 42
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 50f8b59cc98e95150800000000000000
+      internalID: 5861972150090174213
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      1-9 YELLOW BLUE Artboard 1400_0: -3356625755267570855
+      1-9 YELLOW BLUE Artboard 1400_1: -5585316923174213183
+      1-9 YELLOW BLUE Artboard 1400_10: 9174203217543602874
+      1-9 YELLOW BLUE Artboard 1400_11: -747854881231973921
+      1-9 YELLOW BLUE Artboard 1400_12: -2839554369880226626
+      1-9 YELLOW BLUE Artboard 1400_13: 5861972150090174213
+      1-9 YELLOW BLUE Artboard 1400_2: -1927599872944915574
+      1-9 YELLOW BLUE Artboard 1400_3: 6572481785589998847
+      1-9 YELLOW BLUE Artboard 1400_4: 6310490785453208937
+      1-9 YELLOW BLUE Artboard 1400_5: 6325781265289752557
+      1-9 YELLOW BLUE Artboard 1400_6: 72044471144224266
+      1-9 YELLOW BLUE Artboard 1400_7: 542062509510061766
+      1-9 YELLOW BLUE Artboard 1400_8: -8819234235262974807
+      1-9 YELLOW BLUE Artboard 1400_9: 6170863633984063324
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

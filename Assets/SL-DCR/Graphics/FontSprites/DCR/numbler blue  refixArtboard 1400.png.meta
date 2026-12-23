@@ -1,0 +1,507 @@
+fileFormatVersion: 2
+guid: 6e460e824741f4114acc64db1e636e84
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: -8802305167879791399
+    second: numbler blue  refixArtboard 1400_0
+  - first:
+      213: -105945205782273214
+    second: numbler blue  refixArtboard 1400_1
+  - first:
+      213: 943405086630265066
+    second: numbler blue  refixArtboard 1400_2
+  - first:
+      213: -2942343693948684038
+    second: numbler blue  refixArtboard 1400_3
+  - first:
+      213: 275251813259406055
+    second: numbler blue  refixArtboard 1400_4
+  - first:
+      213: 5458025519346363041
+    second: numbler blue  refixArtboard 1400_5
+  - first:
+      213: 2879936758964747335
+    second: numbler blue  refixArtboard 1400_6
+  - first:
+      213: -3541922552629392345
+    second: numbler blue  refixArtboard 1400_7
+  - first:
+      213: -7296433703657921625
+    second: numbler blue  refixArtboard 1400_8
+  - first:
+      213: -5757171477647782293
+    second: numbler blue  refixArtboard 1400_9
+  - first:
+      213: -7218135274484002159
+    second: numbler blue  refixArtboard 1400_10
+  - first:
+      213: 1987958580234000376
+    second: numbler blue  refixArtboard 1400_11
+  - first:
+      213: -794405336154917119
+    second: numbler blue  refixArtboard 1400_12
+  - first:
+      213: 7768852908256669650
+    second: numbler blue  refixArtboard 1400_13
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_0
+      rect:
+        serializedVersion: 2
+        x: 65
+        y: 296
+        width: 40
+        height: 57
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 9dc90ff161ee7d580800000000000000
+      internalID: -8802305167879791399
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_1
+      rect:
+        serializedVersion: 2
+        x: 135
+        y: 298
+        width: 37
+        height: 49
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 24321bb856b978ef0800000000000000
+      internalID: -105945205782273214
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_2
+      rect:
+        serializedVersion: 2
+        x: 207
+        y: 301
+        width: 39
+        height: 45
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ae0c4eb8de5a71d00800000000000000
+      internalID: 943405086630265066
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_3
+      rect:
+        serializedVersion: 2
+        x: 281
+        y: 296
+        width: 39
+        height: 49
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: af8f313eff1ba27d0800000000000000
+      internalID: -2942343693948684038
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_4
+      rect:
+        serializedVersion: 2
+        x: 66
+        y: 226
+        width: 43
+        height: 52
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7eaeb19d014e1d300800000000000000
+      internalID: 275251813259406055
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_5
+      rect:
+        serializedVersion: 2
+        x: 140
+        y: 229
+        width: 38
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1aa28afba4dcebb40800000000000000
+      internalID: 5458025519346363041
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_6
+      rect:
+        serializedVersion: 2
+        x: 204
+        y: 228
+        width: 41
+        height: 52
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 74cfea5493797f720800000000000000
+      internalID: 2879936758964747335
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_7
+      rect:
+        serializedVersion: 2
+        x: 279
+        y: 230
+        width: 38
+        height: 50
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 72c849c443098dec0800000000000000
+      internalID: -3541922552629392345
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_8
+      rect:
+        serializedVersion: 2
+        x: 72
+        y: 140
+        width: 35
+        height: 48
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 7a32846643cddba90800000000000000
+      internalID: -7296433703657921625
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_9
+      rect:
+        serializedVersion: 2
+        x: 151
+        y: 142
+        width: 36
+        height: 46
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: b6e0bcb3b0b6a10b0800000000000000
+      internalID: -5757171477647782293
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_10
+      rect:
+        serializedVersion: 2
+        x: 227
+        y: 148
+        width: 22
+        height: 28
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1921aaf063804db90800000000000000
+      internalID: -7218135274484002159
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_11
+      rect:
+        serializedVersion: 2
+        x: 301
+        y: 148
+        width: 22
+        height: 26
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 8f7990bcbc5a69b10800000000000000
+      internalID: 1987958580234000376
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_12
+      rect:
+        serializedVersion: 2
+        x: 65
+        y: 68
+        width: 45
+        height: 52
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 107bfc24e84b9f4f0800000000000000
+      internalID: -794405336154917119
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: numbler blue  refixArtboard 1400_13
+      rect:
+        serializedVersion: 2
+        x: 141
+        y: 73
+        width: 43
+        height: 41
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 2df26e41f8280db60800000000000000
+      internalID: 7768852908256669650
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable:
+      numbler blue  refixArtboard 1400_0: -8802305167879791399
+      numbler blue  refixArtboard 1400_1: -105945205782273214
+      numbler blue  refixArtboard 1400_10: -7218135274484002159
+      numbler blue  refixArtboard 1400_11: 1987958580234000376
+      numbler blue  refixArtboard 1400_12: -794405336154917119
+      numbler blue  refixArtboard 1400_13: 7768852908256669650
+      numbler blue  refixArtboard 1400_2: 943405086630265066
+      numbler blue  refixArtboard 1400_3: -2942343693948684038
+      numbler blue  refixArtboard 1400_4: 275251813259406055
+      numbler blue  refixArtboard 1400_5: 5458025519346363041
+      numbler blue  refixArtboard 1400_6: 2879936758964747335
+      numbler blue  refixArtboard 1400_7: -3541922552629392345
+      numbler blue  refixArtboard 1400_8: -7296433703657921625
+      numbler blue  refixArtboard 1400_9: -5757171477647782293
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

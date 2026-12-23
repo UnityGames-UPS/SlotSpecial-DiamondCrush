@@ -508,8 +508,8 @@ jackpotData.values            { miniJackpot, minorJackpot, majorJackpot, grandJa
 - **`matrix` is `{x, y}` — read x as columns, y as rows** (both 6, so the capture can't tell; confirm
   from a spin's board).
 - **The meter's money is `valueMultiplier` × the result's `meterBet`** (`valueBase "totalBet"`; in
-  the base game `meterBet` is the total bet). Whether the meter shows `displayValueAtReferenceBet` or
-  the scaled amount is a presentation question.
+  the base game `meterBet` is the total bet). The meter's labels show the scaled amount
+  (`MeterView.valueDisplay` `AtCurrentBet`, §5).
 - **`jackpotData` is already read**: `OnInitReceived` passes it to `UIManager.UpdateJackpotDisplay`, the
   same as a `jackpot:sync`.
 - **Not sent** (AT sent them): `lines`, `creditDivisor`, `features.scatter` / `wild`, any `group`,
@@ -683,7 +683,9 @@ win            sectionValue × multiplier
   it is paid in its explosion step (cause `wildSpent`), first. **Each cell is destroyed and paid
   once**, however many groups or patterns it is in.
 - **Money adds up:** the cells' wins → the pay step's `win` → the step's `winAmount` → the payload's
-  `winAmount` = `grandTotalWin`. Show the server's figures; **never sum** (the rule stands).
+  `winAmount` = `grandTotalWin`. Show the server's figures; **never sum** — with one agreed exception:
+  the base game's running win box adds the pay steps' `win`s as they burst, then shows
+  `grandTotalWin` once the board settles (owner, 2026-12-22; the two agree on all 23 games of log 2).
   `netReturnRatio` = `grandTotalWin` ÷ the bet.
 - **`steps` = `cascades` + 1.** **The last step is the end board** — what stays on screen after the
   spin — and the only step with `matrixAfterCascade` / `refill` null.
@@ -782,7 +784,8 @@ UIManager button press
      └─ PresentSpinOutcome()
           ├─ (AT) in the free games: PlayFreeGame() — then the next game or PlayFreeGamesEnd()
           ├─ (AT) a free-games trigger: PlayFreeGamesTrigger() — takes the game over until COLLECT
-          ├─ win:    the win box gets grandTotalWin (UIManager.OnSpinStopping / OnSpinCompleted);
+          ├─ win:    the win box gets grandTotalWin (OnBoardSettled, then UIManager.OnSpinStopping /
+          │          OnSpinCompleted) — it has been stepping up phase by phase on the way;
           │          a big win (win / bet ≥ the threshold) opens the popup
           └─ no win: UIManager.OnSpinStopping
   └─ OnWinAnimationComplete() → ProcessSpecialFeaturesAfterWin()
@@ -794,16 +797,20 @@ UIManager button press
 
 **Speeds and STOP:** the board has Sweet Bonanza's two paces — normal, and quick for both Turbo and
 Quick Spin (`IsQuickBoard`; set on the init and on every speed change). STOP, while waiting
-(`Spinning`) or while the board plays (`Stopping`), slams the board: every animation jumps to its
-end and the waits shorten; a press before the result is applied as the board starts. With autoplay
+(`Spinning`) or while the board plays (`Stopping`), lands the board: the columns all land together,
+each the way a normal spin ends (no minimum time, no stagger); a press before the result is applied
+as the board starts. STOP is for the landing only (owner, 2026-12-23): the wins and the meter then
+play at their normal pace, and a press once the board is down does nothing. With autoplay
 on, STOP stops autoplay instead (as before). AT's spin durations (`normalSpinDuration`,
 `turboSpinDuration`, `quickSpinCycleDuration`), the minimum spin time and the 0.5 s Stop hold are
 gone — there are no reels to keep turning.
 
-**The win box** shows the server's `grandTotalWin` once every screen has played; nothing is summed
-on the way. (Sweet Bonanza counts a running total up during the screens by adding the steps' wins —
-not done here: "never sum". Whether Diamond Crush should show a running figure, and from which
-server number, is open.)
+**The win box is a running total in the base game** (owner, 2026-12-22, as in the reference video
+`WinSequence.mp4`): as each pay phase bursts, `GameManager.OnPayPhaseDestroyed` adds the phase's
+`Win` (the server's) and shows it — "GOOD LUCK!" → 0.16 → 0.30 → 0.68. Once the board settles
+(`OnBoardSettled`) it shows the server's `grandTotalWin`, logging a warning if the two differ (they
+match on every game of log 2). No count-up. **The free games keep AT's win box** (the round's total,
+counted up as each game ends) until they are reworked.
 
 **Where things hook in:**
 - **Anything that alters the board** before the outcome is presented goes in `SpinRoutine` after the
@@ -889,11 +896,14 @@ target look differs (next section):**
 
 **Speeds and STOP:** two paces (`SetQuickSpinMode`, Turbo and Quick Spin alike): the spin's speed and
 minimum time have their own quick values; the other timings are overwritten with constants (Sweet
-Bonanza's way, kept). STOP slams: landings finish at once, every animation jumps to its end, the waits
-shorten.
+Bonanza's way, kept). STOP slams: every column still spinning takes the result at once and they all
+land together with the normal ease (`TakeResultInEveryColumn`; owner, 2026-12-23 — before, they
+snapped into place). That is all it does: the flag clears as the landing ends (`isLanded`), so the
+wins play at their normal pace; the screens' `isSlamStopRequested` branches no longer run. The
+meter is no longer slammed either (it fills at once at each burst anyway).
 
-**Sound:** `PlayReelStop` as each column lands and after each fall, `StopSpinLoop` with the last
-column, `PlayWinPresentationStart` per pay phase. No symbol-pop sound yet.
+**Sound:** `PlayReelStop` as each column lands and after each fall, `StopSpinLoop` once no column
+is still moving (STOP included), `PlayWinPresentationStart` per pay phase. No symbol-pop sound yet.
 
 **Checked** (without Unity) over log 2's 23 games, with buffers of 6, 7, 10 and 16 and random frame
 times: no symbol ever changes in sight, every landing ends on the server's board with no filler
@@ -903,12 +913,16 @@ turns) still hold: the screen's order is unchanged.
 
 **Wiring (owner, rules 1 and 3)** — the scene items in `ToDo.md` ("The base game", "Scene (owner)").
 
-### How a screen should look — the owner's description (2026-12-19; not built yet)
+### How a screen should look — the owner's description (2026-12-19; steps 1–2 and 4–5 built 2026-12-22)
 
 **The sequence, on every screen that destroys something:**
-1. **The groups glow, one group at a time.** The glow is a frame animation played with
-   `Helper/ImageAnimation.cs` (owner).
-2. **Then every group's symbols burst together.**
+1. **The groups glow, one group at a time.** In the reference video a group's gems swell and
+   brighten in their own colour, swinging between ~1.10× and ~1.36× for 1.0 s, then are cut back and
+   the next group starts at once (measured 2026-12-23). These are the gems' own frames
+   (`Graphics/Animations/DiamondCrush`, 42 each: the glow, then the break) — played since 2026-12-23
+   (owner); a symbol without frames glows by code.
+2. **Then every group's symbols burst together** — each gem plays its break frames, its number
+   appearing underneath.
 3. **The total for those bursts pops up over the board's centre**, where the win announcement shows.
 4. **Then the wilds burst, one after another**, each with its own behaviour (below). **A wild and its
    pattern burst at the same time** (owner: "I think").
@@ -943,6 +957,28 @@ which the server pays **after the groups and before any wild** (every screen in 
 two watermarks are not seen yet; by the rules page's tiles they would read "WILD" (Green) and "10X"
 (Blue) — unconfirmed.
 
+**The win sequence — the reference video `~/Desktop/ReferenceVideos/WinSequence.mp4`** (owner's, one
+spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-12-22):
+- **Every pay phase gets its own total** — the groups' (0.16; 0.14 on the second screen) **and each
+  wild's** (the green wild's 0.38). Big yellow digits with a dark outline, **at the board's centre**,
+  no panel behind them.
+- **In:** it appears at full size, no scale-up, about 2 frames (~0.07 s) before the phase's gems start
+  bursting. For the wild, with its burst.
+- **Hold ~0.9 s**, then it **shrinks to ~60 % over ~0.15 s and is gone** (~1.1 s in all). The next
+  phase starts as it shrinks: the green lightning appeared while 0.14 was shrinking.
+- **"The numbers" are each burst gem's own win**, white, on its cell — they appear as the gem
+  bursts (0.01 / 0.02 at bet 0.5; 0.04 on cells the wild destroyed). **They stay until the screen's
+  last phase is done** (the groups' numbers were still up during the wild's lightning and burst),
+  then fade (~0.3 s) and the fall follows. In the data: `DestroyedCell.Win`.
+- **The win box is a running total:** "GOOD LUCK!" → WIN 0.16 as the first total shows → 0.30 →
+  0.68, stepping up by each phase's total as it shows (no count-up seen). See ToDo, "A running win".
+- **The green lightning** is a line along each diagonal from the wild to the board's edge, **all
+  four at once** (not growing cell by cell), held ~0.33 s, then the wild and its cells burst. So it
+  wants a beam image per diagonal rather than frames per cell; `shockingLightningStep` set to 0
+  comes closest meanwhile.
+- **Timing of the two screens:** board lands → groups glow (1.0 s each) → total + burst → (wild) →
+  numbers fade → fall → next screen.
+
 **How it maps onto the data** (checked on log 2's 248 screens):
 - **A screen pays in a fixed order:** one pay step for **all** its groups (`PayPhaseKind.Groups`), then
   at most one for the Pink watermark, then **one per wild** (`Explosion`), in the server's order. So
@@ -956,52 +992,163 @@ two watermarks are not seen yet; by the rules page's tiles they would read "WILD
 - **The meter** lights as cells burst (the pay step's `MeterSlicesAfter`): for the groups all at once,
   for a spreading burst as it spreads.
 
-**What the code does today, against this:** each pay phase pulses all its cells at once — **every
-group together**, not one at a time — with a scale pulse (no glow art: `symbolWinFrames` is empty),
-the phase's win over its middle cell, then all the phase's cells burst together; a wild's blast is an
-optional frame sequence on its own cell (`wildBlastFrames`), so **no spread and no lightning**; **no
-shake** while waiting. Reworking step 2 of "A screen" above is `ToDo.md`, "Animations — the screen's look".
+**What the code does today, against this:**
+- **The gems' frames (2026-12-23, owner: "use the frames for the glow too"; `GridView.symbolGlowBreakFrames`,
+  `CellView.PlayGlowFrames` / `PlayBreakAnimation`).** Each gem folder under
+  `Graphics/Animations/DiamondCrush` holds 42 frames, 400×400: 0–15 the gem swells (1.23×) and
+  brightens with a soft halo in its own colour, 15–25 it shrinks back, 25–34 it rests, **35–41 it
+  shatters** and the shards fade (41 is empty). They are the reference's glow and break: the 1.10× →
+  1.36× swing measured in the video is the frames' own swell (1.36 / 1.10 = 1.23), and its break lasts
+  7 frames at 30 fps. Filled by id by BoardSetup's **"Set the gems' glow and break frames"** (ids 0–8;
+  the wilds have no break frames, the penguin is Spine, the Persisting Wild's 74 frames are something
+  else). **The glow:** a group's gems play frames 0 to `gemBreakStart` − 1 once at **`gemFrameFps`**
+  (30; quick 60, so the same frames in the half-length quick glow) and are cut back to the still at
+  `glowPerGroup`, as below. **The burst:** each gem plays frames `gemBreakStart` (35) to the end, its
+  number popping in underneath a frame in, then its image goes; the glass burst
+  (`glassEffectFrames`) is only for a symbol without frames. **The size:** the frames draw the gem at
+  90% of its board sprite (room for the swell and the halo), so the symbol image is scaled by
+  **`gemFrameScale`** (1.22) while they play — the first frame at 1.10× the board gem, as in the video.
+  **The wash (2026-12-23, owner: "the mask with the still sprite"):** the frames lighten the gem far
+  less than the video (brightness +6% against +33%, saturation 0.86 → 0.83 against 0.73 → 0.53), so
+  the code glow's wash is laid over them: under the cell's `SymbolImage`, **`GlowShape`** (an Image
+  with a Mask, Show Mask Graphic off, saved off; `CellView.glowShape` / `glowMask`) shows the gem's
+  **still sprite** — no halo; masking with the frames themselves would tint the whole faint halo, out
+  to the frame's edge — scaled each frame to cover the frame's gem (`SymbolFrames.shapeScales`,
+  measured from the PNGs' solid parts by BoardSetup; ~0.90 at rest to ~1.01 at the orange's peak),
+  and **`GlowWhite`** under it is tinted the gem's `symbolGlowColors` entry, its alpha following the
+  swell: 0 at rest, `glowPeakAlpha` (0.5) at the largest frame. The first version's Mask on
+  `SymbolImage` is gone; the code glow below (scale + tint, for symbols without frames) uses
+  `GlowShape` too, at scale 1.
+- **The burst numbers' look (2026-12-23, `GridView.StyleCellNumbers`, `CellView.StyleWinNumber`).**
+  Measured in `WinSequence.mp4`: a plain sans like Arial, white faintly tinted cyan, a light-blue
+  outline ~3 px, digits ~29 px tall, "0.01" ~80 px wide. At the init every slot's win text gets
+  GridView's Cell Numbers settings over the prefab's: the font (`cellNumberFont`; none = the text's
+  own Liberation Sans, metric-compatible with Arial) instead of the sprite digits (the sprite asset is
+  cleared, so `FormatWinAmount` writes plain text), `cellNumberSize` 45 (41 matched the measurement but looked small in play), `cellNumberSpacing` 2, the
+  face colour, and one outline material made in code from the font's (OUTLINE_ON; outline width and
+  face dilate both 0.3, so the outline sits outside the digits). No material file: TMP's
+  "LiberationSans SDF - Outline" in Resources keeps the Mobile shader's OUTLINE_ON variant in builds —
+  if that file goes, the outline goes in WebGL. `styleCellNumbers` off keeps the prefab's sprite digits.
+- **Steps 1–2 — built (2026-12-22; matched to `WinSequence.mp4` 2026-12-23, `GridView.GlowGroups`,
+  `CellView.PlayGlow` / `EndGlow`; for a gem with frames, the frames above).** In the groups' pay phase each group, in `TumbleStep.Groups`
+  order, **glows for `glowPerGroup`** (1.0 s; quick 0.5 s): its cells **snap to `glowStartScale`**
+  (1.10×) and **swing to `glowPeakScale`** (1.36×) and back, **`glowSwing`** (0.42 s; quick 0.21 s)
+  each way at an even speed, over and over; when the time is up they are **cut straight back to rest
+  mid-swing** and the **next group starts on the same frame** — no gap. After the last group, straight
+  on to the total and **every cell of the phase bursts together**. The same 1.0 s per group however
+  many groups (owner, 2026-12-23: a screen with 11 groups glows for 11 s). A cell in two groups glows
+  with the first. A wild in a group glows with it, then waits shaking. After STOP: no glows, no waits.
+  **The brightening — in the gem's own colour, not white:** a **`Mask`** on the cell prefab's
+  `SymbolImage` (`CellView.symbolMask`, Show Mask Graphic on, saved **disabled**) and a child Image
+  (`CellView.glowWhite`, stretched to fill, saved off; added by BoardSetup's "Add the glow"). While a
+  cell glows the mask is on and the child is tinted the symbol's **`GridView.symbolGlowColors`** entry
+  (by id, like the sprites: a light version of the gem's colour) with its alpha following the swing —
+  clear at 1.10×, **`glowPeakAlpha`** (0.5) at 1.36×; at the cut both go off again (a Mask costs draw
+  calls). Measured in the video: the blue square's red stays near 0 while its green and blue rise
+  (bright cyan, still saturated), the orange turns warm cream; so the colours for OrangeOctagon
+  (255, 255, 180) and BlueSquare (40, 255, 255) are from the video and the rest are first guesses.
+  Unwired: the swing only. A Mask cuts hard at the sprite's edge, so a gem with a soft outer glow or
+  shadow would tint that fringe too — check in play. The reference's soft halo is in the gems' frames;
+  the code glow has none.
+- **Steps 4–5 — built (2026-12-22, `GridView.BurstWild`, `CellView.PlayShake` / `PlayWindUp` /
+  `PlayCharge`).** From the groups' burst on, **every wild still to burst on the screen waits on its
+  slot, shaking** (a rattle of `wildShakeAngle`, 8°, either way, a pause, again). Each wild's pay
+  phase, in the server's order: it **winds up** (stops shaking and pops, `wildWindUp` 0.25 s; quick
+  0.1 s; its `wildBlastFrames` if any; the x10 / x100 of the cells it pays), the meter is told, then
+  it and its pattern burst by the server's `pattern`:
+  `adjacent8` (Unstable, Persisting) **all at once**; `rowAndColumn` (Shattering) **outward from the
+  wild**, one step out every `shatteringSpreadStep` (0.2 s; quick 0.08 s); `diagonals` (Shocking)
+  **the lightning runs out** one diagonal step every `shockingLightningStep` (0.05 s; quick 0.02 s),
+  each cell it reaches turning `shockingTint` (green) with `shockingLightningFrames` over it when
+  wired, holds `shockingLightningHold` (0.3 s; quick 0.12 s), then **all burst together**. Then
+  `explodeDuration` before the next wild. A wild that stays (a Persisting Wild not spent) goes back
+  to the board. After STOP: no waits. A wild whose explosion destroys nothing still shakes, then
+  pulses after the pay phases as before. **A wild's pay phase no longer shows its win on a cell**
+  (owner: a per-wild total is "ask again later").
+- **Step 3 and the numbers — built (2026-12-22, from `WinSequence.mp4`; `GridView.ShowPhaseTotal`,
+  `CellView.PlayExplodeAnimation(…, numberToLeave)`).** **Every pay phase** — the groups, the Pink
+  watermark, each wild — shows its `Win` in **`GridView.phaseTotalText`** (a TextMeshPro text over
+  the board's centre, "PhaseTotal" after `GridAnimationLayer` under SlotShed, made and wired by
+  BoardSetup's **"Make the phase total's text"**; unwired: no total). As measured in the video
+  (2026-12-23): it appears `phaseTotalLead` (0.07 s) before the groups' / watermark's burst (with a
+  wild's burst) at **`phaseTotalStartScale`** (0.72×), **grows to full size at an even speed** over
+  `phaseTotalGrowTime` (0.5 s; quick 0.25 s), holds `phaseTotalHoldTime` (0.3 s; quick 0.15 s),
+  shrinks to `phaseTotalShrinkTo` (60 %) over `phaseTotalShrinkTime` (0.3 s; quick 0.15 s) and goes
+  — 1.1 s in all. (These replaced `phaseTotalHold` / `phaseTotalShrink`, 0.9 s at full size then a
+  0.15 s shrink; the new names let the measured values apply over the scene's saved ones.) **The
+  next phase starts as it begins to shrink** (the screen waits for grow + hold, at least
+  `explodeDuration`). Not after STOP. **The look** (`stylePhaseTotal`, `StylePhaseTotal` at start):
+  bold yellow digits (255, 248, 45), size 170 (~124 px tall at full size, as in the video), spacing
+  +15, a red outline (190, 30, 15; ~9 px) and a thick light-blue one past it (90, 215, 255; ~27 px
+  past the digits) — the material's outline and a centred underlay. The project's TMP fonts have 9 px
+  of padding, too little for outlines that wide, so the font is built at start from a TTF
+  (**`phaseTotalSourceFont`**, Roboto Bold by BoardSetup; Liberation Sans Bold would be closer to
+  the video's Arial-like digits if added) with 24 px of padding: `TMP_FontAsset.CreateFontAsset`, a
+  dynamic font holding "0123456789.,". No font or material file is made. TextMeshPro's
+  "LiberationSans SDF - Drop Shadow" in Resources keeps the Mobile shader's OUTLINE_ON + UNDERLAY_ON
+  variant in builds — if that file goes, the outlines go in WebGL. A dynamic font builds its glyphs
+  with the font engine at runtime: check the total in a WebGL build. **Each burst cell leaves its own `Win`** on its slot
+  (the slot's `winAmountText`; it pops in as the symbol goes) **until the screen's last phase is
+  done**, then all fade over `cellNumberFade` (0.3 s; quick 0.15 s) before the fall. The win that
+  used to rise from one of the phase's cells is gone. The Pink watermark's phase still pulses all
+  its cells at once before its burst. `ToDo.md`, "Animations — the screen's look".
 
 **Decided (owner, 2026-12-19):** the total over the board's centre, like the win announcement; the
 wilds one after another; a wild and its pattern together; the blue spread ~0.2 s per step; the glow
 played with `ImageAnimation` (a protected script — used, not changed).
-**Open (owner):** how long the total stays; whether each wild's burst shows its own total (owner:
-not seen yet — ask again later); how the Pink watermark's destructions look (its own pay step,
+**Answered by the reference video (2026-12-22, above):** how long the total stays (~0.9 s, then
+shrinks); each wild's burst shows its own total; the "numbers" are each gem's own win.
+**Open (owner):** how the Pink watermark's destructions look (its own pay step,
 between the groups and the wilds — the server's order on every screen, and the rules page: "after
 Matching Groups have been destroyed" — now seen, above; what the "numbers" are: each burst gem's
 value on its cell, or totals); the Green and Blue pairs' tiles and marks (not seen); the Persisting Wild's burst (it has the Unstable pattern —
-the pink look?); the glow's frames — one sequence per symbol, or one glow over any symbol. **Art:**
-the glow, the burst (`glassEffectFrames`), the green lightning.
+the pink look?). **Art:** the green lightning; the gems' glow and break are their frames (above), the
+glass burst (`glassEffectFrames`) only a fallback.
 
 ### `MeterView` — the Pay Per Symbol meter (2026-12-10)
 
 `Managers/MeterView.cs`, driven by `GameManager` (§4). The rules it shows are in "The Pay Per Symbol
-meter" (top of this file). **The scene has no meter until the owner builds and wires one** (below).
+meter" (top of this file). **Wired in the scene on 2026-12-22** (below); its look is placeholder.
 
 - **12 sections, bottom first**, each a `SectionSlot`: a **Filled** image (its fill = the share of
   the section's slices lit) and an optional value label. The section sizes come from the init
   (`Configure`); a wired count that differs from the init's is logged.
 - **The slices are the server's**: as each pay phase's cells burst, `GridView` calls back
-  (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) and the meter lights up to that phase's
-  `meterSlicesAfter`, one slice at a time — `sliceInterval` apart, spread over at most
-  `maxLightDuration` (`maxLightDurationQuick` at the quick pace) so it keeps up with the burst. Once
-  the board settles it is set to the result's `meter.slicesLit`. It never counts slices itself.
+  (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) and the meter fills up to that phase's
+  `meterSlicesAfter` **at once**, then waits there for the next burst — as in the reference (owner,
+  2026-12-23; it used to light slice by slice). A section part-way through shows its share filled.
+  Once the board settles it is set to the result's `meter.slicesLit`. It never counts slices itself.
 - **Empty every game** (`ResetMeter` as the new board drops in), free games included. Past the last
   slice (204) every section stays full.
-- **STOP** lights the rest at once (`RequestSlamStop`, as the board).
-- **The labels** (`valueDisplay`, an Inspector choice until the owner decides — ToDo "Rules to
-  settle"): `AtReferenceBet` shows the server's `displayValueAtReferenceBet` (the value at bet 1);
-  `AtCurrentBet` shows `valueMultiplier` × the bet — the bet chosen while idle, the result's
-  `meterBet` during a game (in the free games, the triggering game's bet). Money format "0.00", or
-  the sprite digits when the label has a sprite asset. At small bets the bottom sections' cash is
-  under 0.01 and shows as 0.00 (`AtCurrentBet` only).
+- **STOP** doesn't touch the meter (owner, 2026-12-23: STOP is for the landing only); with the fill
+  jumping there is nothing to hurry, so the meter has no STOP or quick-pace handling.
+- **The current section** (owner, 2026-12-23, from the reference): the section the meter is in — the
+  highest with a slice lit, so the next symbol pays its value — is the current one. Only its label
+  is "reached": it shows the **reached sprite font** (`reachedLabelSprites`, yellow) and **breathes**
+  — grows to `breathScale` (1.33) and back over `breathPeriod` (1.03 s), smoothly, over and over, in
+  `Update`, on one clock (a newly reached label joins the breath where it is, as the reference's
+  seems to). When the meter moves into the next section the old label goes back to the **normal
+  sprite font** (`labelSprites`, white) at its own scale. Emptying the meter puts every label back.
+  Past the last slice the top section stays current. (Until 2026-12-23 a label pulsed once, 1.3×
+  over 0.3 s, as its section was reached.)
+- **The label fonts**: `labelSprites` is given to every label when configured; both sprite fonts
+  must share the sprite digits' layout (sprites 0–9 the digits, 10 the decimal point —
+  `SpriteGlyphTable.md`), so a label's text stays the same and only its font changes. Empty
+  `labelSprites`: each label keeps its own (plain text without one) and no font is swapped; empty
+  `reachedLabelSprites`: the current label keeps the normal font and only breathes.
+- **The labels** (`valueDisplay`; the scene uses **`AtCurrentBet`**, 2026-12-22): `AtCurrentBet`
+  shows `valueMultiplier` × the bet — the bet chosen while idle, the result's `meterBet` during a
+  game (in the free games, the triggering game's bet); `AtReferenceBet` would show the server's
+  `displayValueAtReferenceBet` (the value at bet 1). Money format "0.00", or the sprite digits when
+  the label has a sprite asset. At the lowest bet (0.5) the bottom section shows 0.01.
 - **Checked** (without Unity) over log 2's 23 games and 1 042 pay phases: the meter only ever
   climbs, each screen's and each game's end match the server's figures, and the top lit section is
   the result's `sectionIndex` every time (up to slice 741).
 
-**Wiring (owner, rules 1 and 3):** a `MeterView` in the scene with its 12 `sections` (bottom first:
-the Filled image — vertical, origin bottom — and the value label), `valueDisplay`, and
-`GameManager.meterView`.
+**In the scene (2026-12-22):** `MeterView` on `MainCanvas/BG/SlotBG/LeftScoreTree`; its 12 `sections`
+bottom first — `Section Fills/Section 01–12` (Filled, vertical, origin bottom; a plain built-in
+sprite tinted blue for now) and `Section Values/Section 01–12` (TextMeshPro's default font for now);
+`GameManager.meterView` points to it. **Still to come:** the final art (`ToDo.md`, "Next up").
 
 ### `SlotView` — (AT) the reel board, still in the code
 
