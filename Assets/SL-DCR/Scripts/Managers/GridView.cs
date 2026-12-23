@@ -274,6 +274,11 @@ public class GridView : MonoBehaviour
     private int columns;
     private int rows;
     private int persistingSymbolId = -1;
+    // The Bonus (the penguin): while onPenguinLeaves is set (GameManager has a tree to fly them to), it
+    // doesn't break as it bursts — it leaves for the tree (CellView.PlayLeave), and GameManager is told
+    // its cell's place on screen at that moment. Otherwise the glass burst.
+    private int bonusSymbolId = -1;
+    private Action<Vector3, float> onPenguinLeaves;
     private readonly List<int> fillerSymbols = new List<int>(16);
 
     // Where each cell is: the visible item's place as wired, in its column's parent; the row spacing.
@@ -451,6 +456,7 @@ public class GridView : MonoBehaviour
         columns = config.reelCount;
         rows = config.rowCount;
         persistingSymbolId = config.GetWild(WildKind.Persisting)?.symbolId ?? -1;
+        bonusSymbolId = config.bonusSymbolId;
 
         // The spin's filler: the symbols an opening board may hold — no wilds, no Bonus.
         fillerSymbols.Clear();
@@ -855,6 +861,9 @@ public class GridView : MonoBehaviour
     {
         if (!isConfigured || matrix == null) yield break;
 
+        // A new game: nothing from the last one holds the fall
+        fallHolds = 0;
+
         if (spinLoopRoutine == null) BeginSpin();
         landingMatrix = matrix;
 
@@ -1019,6 +1028,10 @@ public class GridView : MonoBehaviour
         // The burst cells' numbers fade before anything falls through them
         yield return FadeCellNumbers();
 
+        // The penguins flying to the tree land before the refill comes in (or, on the last screen,
+        // before the game ends) — FreeGames.md decision 5
+        yield return WaitForFallHolds();
+
         if (!hasFall) yield break;
 
         // 7. The survivors fall and the refill comes in from the buffer above
@@ -1173,7 +1186,13 @@ public class GridView : MonoBehaviour
             // A gem with frames breaks with its own (WinSequence.mp4); anything else, the glass burst
             int symbol = boardSymbols[pos.Column, pos.Row];
             Sprite[] gemFrames = GetGemFrames(symbol);
-            if (gemFrames != null) slot.PlayBreakAnimation(gemFrames, gemBreakStart, GemFrameFps, gemFrameScale, cachedOnSlotBurst, win);
+            // The penguin leaves for the tree instead (GameManager flies it from here)
+            if (onPenguinLeaves != null && symbol == bonusSymbolId && bonusSymbolId >= 0)
+            {
+                slot.PlayLeave(cachedOnSlotBurst, win);
+                if (TryGetCellOnScreen(pos, out Vector3 centre, out float height)) onPenguinLeaves(centre, height);
+            }
+            else if (gemFrames != null) slot.PlayBreakAnimation(gemFrames, gemBreakStart, GemFrameFps, gemFrameScale, cachedOnSlotBurst, win);
             else slot.PlayExplodeAnimation(glassEffectFrames, cachedOnSlotBurst, GetSymbolAnimationFrames(symbol), win);
             if (win > 0) numberSlots.Add(slot);
         }
@@ -1321,6 +1340,60 @@ public class GridView : MonoBehaviour
 
     // After a phase's burst: at least explodeDuration, and until its total starts to shrink. After
     // STOP: the short slam wait.
+    // The fall held (GameManager, while penguins fly to the tree): the screen waits, before its
+    // survivors fall, until every hold is released. A safety limit keeps a lost release from stalling
+    // the game.
+    // GameManager: told each penguin as its cell bursts (in a wave, as the wave reaches it — the
+    // reference), with the cell's centre and height on screen; null: penguins break like any symbol.
+    internal void SetPenguinLeaves(Action<Vector3, float> onLeaves)
+    {
+        onPenguinLeaves = onLeaves;
+    }
+
+    internal void HoldFall()
+    {
+        fallHolds++;
+    }
+
+    internal void ReleaseFall()
+    {
+        if (fallHolds > 0) fallHolds--;
+    }
+
+    private const float FallHoldLimit = 20f;
+    private int fallHolds;
+
+    private IEnumerator WaitForFallHolds()
+    {
+        if (fallHolds <= 0) yield break;
+        float until = Time.time + FallHoldLimit;
+        while (fallHolds > 0 && Time.time < until) yield return null;
+        if (fallHolds > 0)
+        {
+            Debug.LogWarning($"[GridView] The fall was held {FallHoldLimit} s and not released ({fallHolds} holds) — going on.");
+            fallHolds = 0;
+        }
+    }
+
+    // A cell's centre and height on screen (world space), for something leaving it (the penguins).
+    private bool TryGetCellOnScreen(GridPosition pos, out Vector3 worldCentre, out float worldHeight)
+    {
+        worldCentre = Vector3.zero;
+        worldHeight = 0f;
+        if (!isConfigured || !InBoard(pos)) return false;
+
+        worldCentre = HomeWorld(pos.Column, pos.Row);
+        Image sizeCell = boardColumns[pos.Column].cells[0];
+        if (sizeCell != null)
+        {
+            sizeCell.rectTransform.GetWorldCorners(cellCornersScratch);
+            worldHeight = Mathf.Abs(cellCornersScratch[1].y - cellCornersScratch[0].y);
+        }
+        return true;
+    }
+
+    private readonly Vector3[] cellCornersScratch = new Vector3[4];
+
     private IEnumerator WaitForPhaseEnd()
     {
         if (isSlamStopRequested)

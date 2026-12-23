@@ -12,8 +12,8 @@ using UnityEngine.UI;
 // whether anything shows that, ToDo "Rules to settle").
 //
 // GameManager drives it: Configure / ShowSectionValues on init and on a bet change, ResetMeter as a
-// game's board drops in, LightTo as each pay phase's cells burst (GridView reports it), ShowLit with
-// the result's own figure once the board settles.
+// game's board drops in, LightTo as each pay phase's cells burst (GridView reports it), ResetMeter
+// again once the last cascade is over (owner, 2026-12-24).
 //
 // As in the reference (owner, 2026-12-23): each burst fills the meter up to its new point at once,
 // and it waits there for the next one. The section the meter is in — the highest with a slice lit —
@@ -145,7 +145,7 @@ public class MeterView : MonoBehaviour
     }
 
     // A pay phase's burst: the meter fills up to the server's slice count at once. Never lowers the
-    // meter: only ResetMeter and ShowLit do.
+    // meter: only ResetMeter does.
     internal void LightTo(int slicesLit)
     {
         if (!isConfigured || slicesLit <= shownSlices) return;
@@ -153,7 +153,7 @@ public class MeterView : MonoBehaviour
     }
 
     // Show this many slices lit.
-    internal void ShowLit(int slicesLit)
+    private void ShowLit(int slicesLit)
     {
         shownSlices = Mathf.Max(0, slicesLit);
         Draw(shownSlices);

@@ -15,18 +15,37 @@ free games are still AT's, deferred until the base game works (owner). Docs: `Ga
 
 ## Next up
 
-- [ ] **(owner) Decide: a free-games trigger while testing the base game.** A trigger still runs
-      AT's free-games flow (`GameManager.PlayFreeGamesTrigger`), which expects AT's reels and frames
-      and will misbehave. Hold the trigger back in the client for now, lower the Bonus weight on the
-      backend, or just avoid it?
+- [ ] **(owner, scene) The free games' screens** — Tools › SL-DCR › Board Setup › **"Set up the free
+      games' screens"** (**press it again** after the look change of 2026-12-24 and again after
+      "Free Games Awarded" became an image: it makes and wires `Label Image`): makes the board's wash (`FreeGamesWash`, a
+      copy of SlotShed's frame image) and the two texts (`FreeGamesAwarded`, `FreeGamesTotal`) under
+      SlotShed; on `RemainingSpinDisplay` a CanvasGroup, the placeholder art (DCRFreeGames) on its
+      Image, a `Digit Cover` over the art's baked "0" and the count over it (the earlier typed label
+      hidden — delete it when you like); wires them all to `FeaturePopupView` (font: Liberation Sans)
+      and `GameManager.featurePopupView`; save the scene. The left board may touch the left tree
+      (about 10 px at the art's 1.4 scale): move `RemainingSpinDisplay` if it does. Then play a round (Next up, below). AT's
+      popups under `FeaturePopupView` (`AwardedPopup`, `CongratulationsPopup`) and the other
+      developer's `BonusWinPopup` are no longer used — delete them when you like.
+- [ ] **(owner) Play a free-games round** — the trigger (the tree empties, "N / Free Games Awarded"
+      with the wash, the left board fading in), the games on their own (the count dropping, the win box
+      running from 0), a retrigger if one comes, the end ("You Are Awesome!", TAKE, the balance only
+      then, GOOD LUCK!). The texts' sizes, colours and timings are on `FeaturePopupView` and
+      `GameManager` (Free Games Timings).
 - [ ] **(owner) The first playtest** — play, check there is no `[InitDataConverter]` error on
       connecting, and send the console log.
-- [ ] **(art) The meter's final look** — its fills are placeholders (a plain built-in sprite, tinted
-      blue) and its labels use TextMeshPro's default font (`LiberationSans SDF`). **(owner)** When the
-      art comes: put the section art in each `Section Fills/Section NN` image (keep it Filled, vertical,
-      from the bottom), and make the two sprite fonts (white and yellow; sprites 0–9 the digits, 10 the
-      decimal point, as `SpriteGlyphTable.md`) and drop them in `MeterView`'s **Label Sprites** and
-      **Reached Label Sprites**.
+- [ ] **(art) The meter's fills** — still placeholders (a plain built-in sprite, tinted light blue).
+      **(owner)** When the art comes: put the section art in each `Section Fills/Section NN` image (keep
+      it Filled, vertical, from the bottom). The label fonts are in (Done, 2026-12-23).
+- [ ] **(owner) Check the meter in play** — the fill jumping at each burst, the current label's
+      yellow font and breathing, the white font on the others (label size 20 now).
+- [ ] **(owner, scene) The Bonus tree** — Tools › SL-DCR › Board Setup › **"Set up the Bonus tree"**:
+      adds a `BonusTreeView` to `RightScoreTree (1)`, wires its 8 spots (Fill, Penguin Landing Point,
+      Value (TMP)), the penguin sprite and `GameManager.bonusTreeView`; save the scene. Then in Play
+      mode, once connected, right-click the `BonusTreeView` component: **"Test: fly 3 penguins"**,
+      **"Test: fly 9 penguins (crown)"**, **"Test: empty the tree"**. Check the labels (8, 10, 15, 20,
+      +5 from the init), the spin, the flight, the landing, the crown and the drain; the sizes and
+      timings are on the component. With the tree wired, burst penguins fly to it in play (step 2);
+      without it they break on the board like any symbol.
 
 ## The base game
 
@@ -140,7 +159,12 @@ has no spread, lightning or shake. The data supports all of the new look.
 All of it in **`FreeGames.md`**: the owner's description (2026-12-19), the data for each moment, 11
 decisions, AT's reusable pieces, the art and audio list. Deferred until the base game works.
 
-**Where it stands (2026-12-21):**
+**Where it stands (2026-12-24): built, to be wired and played** (Next up). The flow, the texts, the
+wash and the left board as the free-games reference (Done, 2026-12-24); placeholders until the art.
+No music or sound (owner: later); no background change until its art. The notes below are from
+before the rework.
+
+**Where it stood (2026-12-21):**
 - **Done — the data.** The init's free-games settings (`freeGamesEnabled`, `freeGamesMinBonus`, the
   award table, +5 per Bonus above 7) and each result's `freeGames` block (`triggered`, `awarded`,
   `total`, `played`, `remaining`, `totalWin`, `inFreeGames`), `isFreeGame` and `bonusDestroyed` per
@@ -158,12 +182,23 @@ decisions, AT's reusable pieces, the art and audio list. Deferred until the base
   per-game big-win check that the owner's description doesn't have.
 - **Not built:** everything on screen — the items below and the art.
 
-- [ ] **The Bonus tree** — right of the board: 3 blank spots, then 8, 10, 15, 20 and a top spot (+5),
-      the labels from the init's award table; the penguins fly to it as they burst, it fills with
-      blue, and drains when the free games begin. A small view like `MeterView`.
-- [ ] **The free games themselves** — the start ("N / Free Games Awarded", the "N FREE SPINS
-      REMAINING" board on the left), the games playing on their own, retriggers, "You Are Awesome!"
-      / Total Win / TAKE with the balance held until then; reworking AT's flow (above) to it.
+- [ ] **The Bonus tree** — right of the board: 3 blank spots, then 8, 10, 15, 20 and a top spot (+5).
+      **Step 1 built (2026-12-24): `BonusTreeView`** (Done, below) — the labels from the init, the
+      flight, the landing, the crown, the drain; it empties as each game starts. To be wired in the
+      scene (Next up). **Step 2 built (2026-12-24)** (Done, below): the burst penguins fly from the
+      board and the fall waits for them. **Step 3 built (2026-12-24):** the free games' flow.
+- [ ] **(art) "Free Games Awarded"** — an image now, not text (owner, 2026-12-24): BoardSetup makes
+      `FreeGamesAwarded/Label Image` (1100 × 130 at −50, keeps its aspect) with no sprite; it stays
+      hidden while empty. **(owner)** When the art comes: put it on `Label Image` (the count above it
+      stays text). The old `Label` text is hidden by the button — delete it when you like.
+- [ ] **(art)** the left board: asked for (owner, 2026-12-24) as the box and the words apart; until
+      then the art in `Graphics/Feature/DCRFreeGames` (the box with the words and a "0" baked in) is the
+      placeholder, its "0" covered by BoardSetup. **When it comes:** the box on `RemainingSpinDisplay`'s
+      Image, the words as their own image, delete `Image/Digit Cover`, and BoardSetup's
+      `SetUpRemainingArt` goes. Also the two texts (their look is code-made placeholders, Done
+      2026-12-24), the TAKE look, the free games' background (then the background change, decision 11).
+- [ ] **A retrigger** has no reference: it plays like the trigger (the tree empties, the text, the
+      count taking the new games) — check it when one comes.
 - [ ] **(art / audio)** the list in `FreeGames.md`.
 - [ ] **If AT's full-screen transition is reused** (for the background change): `FreeGamesTransition`
       must draw under the bottom and top bars and over CONGRATULATIONS; today it is the last child of
@@ -230,6 +265,80 @@ Both sit in `SocketIOManager` (protected). Left as they are; not part of making 
 
 ## Done
 
+- [x] **2026-12-24 — The free games' look, as the reference** (`FeaturePopupView`; Board Setup's "Set
+      up the free games' screens" — press it again). Owner: the texts didn't look like the reference;
+      the left board's art is given (a placeholder until it comes apart). **The texts:** measured from
+      the video, each is a face, a dark outline, **a gap, then a thin cyan ring** (not a solid glow up to
+      the outline). The ring is a second copy of each text behind it that draws only an outline (one
+      TextMeshPro material can't leave a gap); each text's sizes are on its `TextLook` in canvas units
+      (`faceGrow`, `outlineSize`, `ringGap`, `ringSize`). The font is **Liberation Sans** (TextMeshPro's,
+      already in the project) with its face pushed out: closer to the reference's tall, heavy letters
+      than Roboto or Arial Bold. Built at 90 with 40 of padding (2048 × 1024) so the ring fits. Sizes from
+      the video's letter heights: 196 / 94; 100, 121, 114, 131; the total's digits spaced 24; "Total Win"
+      and "Awesome!" flat-coloured as in the video. The fields were renamed (`gamesCount`, `gamesLabel`,
+      `boardCount`, `endYouAre`, `endAwesome`, `endAmount`, `endTotalWin`) so these apply over the saved
+      values. **The left board:** the DCRFreeGames art on its Image at 1.4; its baked "0" covered by a
+      window onto the ice beside it, mirrored (no seam); the count (yellow, thin black outline) over it,
+      room for two digits. **Checked in play** against the video (owner's screenshot, scaled to the
+      video's gem size): the count's height, strokes, outline, gap and ring within a pixel or two; then
+      the ring's edges sharpened (`ringEdgeSoftness` 0.5, was 2) and the gap given a faint blue shade
+      (`gapShade`, the ring copy's fill; the video's gap is darker than the board).
+- [x] **2026-12-24 — The free games, as the reference** (`GameManager` "Free Games" region rewritten;
+      `FeaturePopupView` rewritten as Diamond Crush's screens; Board Setup's "Set up the free games'
+      screens"). Measured frame by frame (0–6.4 s and 58.6–65.7 s of the free-games video):
+      **trigger** — the tree empties; 0.33 s on, "N / Free Games Awarded" (yellow "8", pink label,
+      outlined, cyan glow) grows from tiny to full in ~0.22 s while the board's wash comes on (a copy
+      of the frame image at 65%: the gems sink into the board's background, the frame looks the same);
+      the left board fades in (0.3 s); the text holds 3.5 s and shrinks away (0.2 s) as the wash goes;
+      the first game starts 0.5 s later on its own. **Games** — the count drops as each starts; the win
+      box runs from 0 through the round, phase by phase, landing on the server's `totalWin` at each
+      game's end; 0.6 s between games; no big win. **Retrigger** — the same text; the board's count
+      takes the new games. **End** — 0.35 s after the last game, the button turns to TAKE and "You Are
+      / Awesome! / total / Total Win" grows in with the wash (0.4 s); the tree empties; on TAKE the
+      balance takes the round's pay, the win box shows GOOD LUCK!, the button SPIN, and the text, the
+      wash and the left board fade out (0.4 s); the last free game's board stays. AT's START,
+      transition, frames, orbs, FEATURE COMPLETE, per-game big win and board restore are no longer
+      called (the code goes with "remove AT's code").
+- [x] **2026-12-24 — The penguins' flight as in the reference** (owner: "much slower"; measured frame
+      by frame at 25.8–26.9 s, 52.2 s and 56.6 s of the free-games video): each penguin starts as its
+      own cell bursts (in a wave, as the wave reaches it), spinning about a turn per 0.33 s until just
+      after it lands; it leaves as the one before lands; the flight is a straight line at an even
+      speed, 0.3 s, shrinking from the cell's size to the spot's; no bounce. GridView now reports each
+      penguin as it bursts (`SetPenguinLeaves`); the tree takes one at a time (`AddPenguin`). The
+      size and timing fields were renamed (`landedImageFit`, `turnDuration`, `flightDuration`) so the
+      new values apply over what the scene holds. This replaces the flight described in the two
+      entries below.
+- [x] **2026-12-24 — The penguins fly to the tree, step 2** (`GameManager`, `GridView`, `CellView`):
+      as a pay phase bursts, GameManager sends its destroyed Bonus cells, in pay order, to the tree from
+      their places on screen (`GridView.TryGetCellOnScreen`) and holds the board's fall
+      (`GridView.HoldFall`); the tree's "landed" releases it. The screen waits after its numbers fade,
+      before the survivors fall (on the last screen, before the game ends); a 20 s safety limit lets it
+      go on with a warning. A burst penguin doesn't break: its symbol goes at once and its win number
+      stays (`CellView.PlayLeave`), the flying penguin taking its place — only while a tree is wired
+      (`GridView.SetPenguinsLeave`). In a wild's phase the penguins leave as the wild goes off. At the
+      game's end the count sent is checked against the result's `bonusDestroyed` (a warning if not).
+- [x] **2026-12-24 — The Bonus tree's view, step 1** (`BonusTreeView`, new; `GameManager`; Board
+      Setup's "Set up the Bonus tree"): the spots' labels from the init's award table (spot n = the
+      games for n penguins, the crown "+" the extra per penguin); penguins spin on their cell (whole
+      turns about the vertical axis), fly one after another (0.4 s apart, 0.1 s to the crown) along a
+      curve dipping under the board, arrive 1.3× and settle; their spot's blue rises and its label
+      hides; from the 8th on they light the crown and fade away. `Clear` (every game's start): the
+      penguins vanish, the labels return, the blue drains from the top over 1.2 s. Quick spin halves
+      every timing; STOP never reaches it (landing only). Nothing sends penguins yet (step 2). The
+      round's total stays the server's `totalFreeGamesWin`, without the triggering win (owner,
+      re-confirmed against the reference).
+- [x] **2026-12-24 — The meter empties after the last cascade** (owner): once the board settles it
+      goes back to 0 and every label to the normal font, instead of staying lit until the next spin.
+- [x] **2026-12-23 — The meter's fonts and the free games' placeholders** (by the other developer,
+      commits f8918a2 and d4b4311; scene and assets only, no code): three sprite fonts in
+      `Graphics/FontSprites/DCR` — `3` (white) is `MeterView`'s **Label Sprites**, `1` (yellow) its
+      **Reached Label Sprites**, `2` (yellow) not used yet; all three have sprites 0–9 the digits and
+      10 the decimal point, as the code expects (11 a comma, 12–13 "A" / "a"). The meter's label size
+      29 → 20, its fills a lighter blue. The Bonus tree's layout and the placeholder free-games UI
+      (above). Also in these commits: the scene's `SocketIOManager.testToken` was changed to another
+      token (put yours back if play doesn't connect), and the `com.unity.pipeline` package (an AI agent
+      tool for driving the Editor) was added to `Packages/manifest.json` with `.agents/skills/` —
+      owner to decide whether it stays.
 - [x] **2026-12-22 — The win sequence from `WinSequence.mp4`** (`GridView`, `CellView`,
       `GameManager`): each pay phase's total over the board's centre (appears 0.07 s before the
       burst, holds 0.9 s, shrinks away; the next phase starts as it shrinks); each burst gem leaves

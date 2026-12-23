@@ -779,7 +779,7 @@ UIManager button press
              ├─ per TumbleStep: GridView.PlayTumbleStepSequence(step, OnPayPhaseDestroyed)
              │    └─ each pay phase (pulse, its win, burst → MeterView.LightTo(meterSlicesAfter))
              │       → Persisting Wilds → fall and refill
-             └─ MeterView.ShowLit(the result's meter.slicesLit)
+             └─ MeterView.ResetMeter()   the last cascade is over: the meter empties
   └─ OnBoardSettled()                   stop the spin loop sound; take the server's balance
      └─ PresentSpinOutcome()
           ├─ (AT) in the free games: PlayFreeGame() — then the next game or PlayFreeGamesEnd()
@@ -1117,9 +1117,11 @@ meter" (top of this file). **Wired in the scene on 2026-12-22** (below); its loo
   (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) and the meter fills up to that phase's
   `meterSlicesAfter` **at once**, then waits there for the next burst — as in the reference (owner,
   2026-12-23; it used to light slice by slice). A section part-way through shows its share filled.
-  Once the board settles it is set to the result's `meter.slicesLit`. It never counts slices itself.
-- **Empty every game** (`ResetMeter` as the new board drops in), free games included. Past the last
-  slice (204) every section stays full.
+  It never counts slices itself (the result's `meter.slicesLit` isn't shown: the meter is empty by then).
+- **Empty after every game** (owner, 2026-12-24): once the last cascade is over — the board settled,
+  before the outcome (big win, free games) — `ResetMeter` empties it and every label goes back to the
+  normal font at rest; the next game starts from empty too (`ResetMeter` as its board drops in). Free
+  games included. Past the last slice (204) every section stays full until then.
 - **STOP** doesn't touch the meter (owner, 2026-12-23: STOP is for the landing only); with the fill
   jumping there is nothing to hurry, so the meter has no STOP or quick-pace handling.
 - **The current section** (owner, 2026-12-23, from the reference): the section the meter is in — the
@@ -1150,6 +1152,43 @@ bottom first — `Section Fills/Section 01–12` (Filled, vertical, origin botto
 sprite tinted blue for now) and `Section Values/Section 01–12` (TextMeshPro's default font for now);
 `GameManager.meterView` points to it. **Still to come:** the final art (`ToDo.md`, "Next up").
 
+### `BonusTreeView` — the Bonus tree (2026-12-24)
+
+The tree right of the board (`FreeGames.md`, "How it looks"): 8 spots, **bottom first, the last the
+crown**, each a `Fill` (Filled, vertical, origin bottom: 0 empty, 1 lit), a `Penguin Landing Point`
+and an optional label. A view: it is told which penguins fly and when to empty.
+
+- **`Configure(config)`** (init): spot *n* shows the award table's games for *n* penguins (blank
+  when the table has none), the crown "+" `freeGamesExtraPerBonus` — sprite digits when the label has
+  a sprite font, a bold "+" in its text font. What the scene has typed in is overwritten. Empties the tree.
+- **`AddPenguin(worldStart, startWorldHeight, onLanded)`** — one penguin, as its cell bursts. As the
+  free-games reference (measured frame by frame, 2026-12-24): it spins about its vertical axis from
+  that moment (`turnDuration` a turn, ~0.33 s), on its cell while it waits and through its flight,
+  ending face-on just after it lands. It leaves **as the penguin before it lands** (at once if none is
+  flying) and flies in a **straight line at an even speed**, `flightDuration` (~0.3 s) whatever the
+  length, shrinking from the cell's size to the spot's (`landedImageFit` of the spot's fill height);
+  no bounce. Its spot's blue rises and its label hides (the penguin replaces what is printed); it
+  stays on the landing point. From the 8th on each flies to the crown (`crownDepartureGap` apart,
+  without waiting for landings), lights it, grows and fades away. `onLanded` runs as it lands.
+- **`Clear(onDrained)`** — GameManager calls it as **every game starts**: the penguins vanish (any
+  still flying too — their callbacks run, so nothing waits on them), the labels return, the blue
+  drains from the top spot down over `drainTime`. **`ResetTree()`**: the same at once.
+- **Pace:** quick spin multiplies every timing by `quickFactor`; STOP doesn't reach it.
+- Flying penguins draw on `flightLayer` (empty: the tree itself, which comes after the board in
+  `SlotBG`, so they fly over the board, outside its mask). They are pooled runtime Images.
+- **Play-mode tests:** right-click the component — fly 3, fly 9 (the crown), empty.
+
+**Who sends the penguins (2026-12-24):** GridView, as each Bonus cell bursts (`BurstCell` — in a
+wild's wave, as the wave reaches it, as in the reference), tells `GameManager.OnPenguinLeaves` the
+cell's centre and height on screen (`GridView.SetPenguinLeaves`, set at init only while a tree is
+wired). GameManager calls `GridView.HoldFall()` and `BonusTreeView.AddPenguin`, with
+`GridView.ReleaseFall` as `onLanded`. GridView waits for every hold after a screen's numbers fade,
+before its fall (on the last screen, before the game ends; a 20 s safety limit). While a tree is
+wired a burst penguin doesn't break: `CellView.PlayLeave` removes its symbol at once and leaves its
+win number. At the game's end the penguins sent are checked against the result's `bonusDestroyed`.
+**In the scene:** Board Setup's "Set up the Bonus tree" puts it on
+`RightScoreTree (1)` and wires its spots, the penguin sprite and `GameManager.bonusTreeView`.
+
 ### `SlotView` — (AT) the reel board, still in the code
 
 Aladdin's Treasure's 5 × 3 reel board (~2020 lines). **Diamond Crush doesn't play on it** — its board
@@ -1178,8 +1217,22 @@ What it taught, still useful:
 
 ## 6. The features
 
-**Diamond Crush's only feature is free games** (rules above). Its data is bound; nothing on screen
-is built, and a trigger runs AT's flow (below), which doesn't fit. **How it looks
+**Diamond Crush's only feature is free games** (rules above). **Built 2026-12-24 as the free-games
+reference** (`FreeGames.md`, "As built"): `GameManager`'s "Free Games" region —
+`PlayFreeGamesTrigger` (the feature session and the balance hold; the tree empties; "N / Free Games
+Awarded" with the wash; the left board fades in; the first game on its own), `PlayFreeGame` (the win
+box on the server's `totalWin`; a retrigger; the next game), `PlayFreeGamesEnd` (TAKE and "You Are
+Awesome!"; on TAKE the balance released, GOOD LUCK!, the screens fade out) — and `FeaturePopupView`,
+now Diamond Crush's screens (the board's wash, the two texts in the reference's look, the left board;
+every part optional). **The texts' look** (placeholders, measured from the video): a face, a dark
+outline, a gap (faintly shaded, `gapShade`) and a thin cyan ring — the ring a copy of each text
+behind it drawing an outline, its fill the gap's shade;
+the font built at start from Liberation Sans (90, padding 40) with the face pushed out; each text's
+sizes on its `TextLook`, in canvas units. The left board is the DCRFreeGames art (a placeholder: the
+box with its words and a "0" baked in; BoardSetup covers the "0" and puts the count over it).
+"Free Games Awarded" is an image under the count (`gamesLabelImage`; no art yet, hidden while empty). The win box runs the round's total phase by phase (`OnPayPhaseDestroyed`); the
+left board's count drops in `StartSpin`. Timings: `GameManager`'s Free Games Timings and
+`FeaturePopupView`'s fields. **How it looks
 (the owner's description, 2026-12-19), the data for each moment and the open questions are in
 `FreeGames.md`**. Its `freeGames`
 block (§3) is smaller than AT's and differently named (`total`, `played`, `remaining`,
@@ -1188,8 +1241,8 @@ block (§3) is smaller than AT's and differently named (`total`, `played`, `rema
 Like AT, the server credits each free game's win at once (the log), so the balance hold below
 still applies.
 
-**(AT) What the code has today: Aladdin's Treasure's Free Games Bonus**, built and wired, never
-play-tested end to end. Its spec doc (`ATFreeGamesBonus.md`) has been deleted; what the code does, so
+**(AT) What the code had: Aladdin's Treasure's Free Games Bonus** — no longer called since
+2026-12-24 (its views and `SlotView`'s free-games calls remain until "remove AT's code"). Its spec doc (`ATFreeGamesBonus.md`) has been deleted; what the code does, so
 it can be reused or removed:
 
 | Part | Where | What |

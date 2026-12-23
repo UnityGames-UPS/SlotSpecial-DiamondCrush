@@ -79,6 +79,25 @@ be typed into the scene, so a backend change carries through.
     `totalFreeGamesWin` as sent — the triggering game's own win is not added (owner, 2026-12-19).
 15. Then **the board on the left fades away** (and the popup closes), and the base game returns.
 
+### As built (2026-12-24, from the free-games reference, measured frame by frame)
+
+- **Trigger:** the tree empties (penguins vanish, the blue drains). 0.33 s on, "N / Free Games
+  Awarded" grows from tiny to full (~0.22 s, even speed) as **the board's wash** comes on: the
+  board's own background over the gems at ~65% (built as a copy of the frame image, so the frame
+  looks unchanged). The left board fades in once the text is up (~0.3 s). The text holds ~3.5 s,
+  then shrinks away (~0.2 s) as the wash goes. The first game starts 0.5 s later (the reference waits
+  for START here).
+- **Games:** the count drops as each starts. Each plays as a base game; the win box runs from 0
+  across the round (the reference starts it at the triggering win — owner: not included). ~0.6 s
+  between games.
+- **End:** the button turns to TAKE ~0.35 s after the last game; "You Are / Awesome! / total / Total
+  Win" grows in with the wash (~0.4 s); the tree empties. The left board stays (0). On TAKE: the
+  balance takes the pay, the win box shows GOOD LUCK!, the button SPIN; the text, the wash and the
+  left board fade out together (~0.4 s). The last free game's board stays.
+- **The texts' look** (placeholders): yellow "8" and total, pink "Free Games Awarded", green "You
+  Are" and "Total Win", pale yellow "Awesome!" — each with a dark outline in its colour and a cyan
+  outer glow, as the phase total.
+
 ---
 
 ## What the server sends for each moment
@@ -125,9 +144,14 @@ every `SlotView` call — `LoopSymbolCells`, `SetFreeGamesFiller`, `ClearWinPres
 and end orbs (no data — remove); the FEATURE COMPLETE hold and the per-game big win (not in the
 description above).
 
-**New for Diamond Crush:** the Bonus tree (a view like `MeterView`, lit per burst penguin), the penguin's
-flight from its cell to the tree (it leaves the board, so it plays on the animation layer, outside the
-board's mask), the tree's drain, and the left board.
+**New for Diamond Crush:** the Bonus tree (`BonusTreeView`, built 2026-12-24 — `GameExplanation.md` §5),
+the penguin's flight from its cell to the tree (it plays on the tree's own layer, after the board in
+the scene, so it is outside the board's mask and over it), the tree's drain, and the left board. The
+penguins fly and the fall waits for them, and the flow is built (2026-12-24, "As built" above):
+`GameManager`'s "Free Games" region and `FeaturePopupView`, rewritten as Diamond Crush's screens. The
+table above is AT's pieces as they were: the balance hold, the autoplay park and the button lock are
+kept; the popups, the START press, the transition, `SlotView`, the frames and the orbs are no longer
+used.
 
 Every feature view must fall straight through to its callback when something is unwired: a round
 must never stall waiting on a callback that cannot fire (`GameExplanation.md` §6).
@@ -141,6 +165,8 @@ must never stall waiting on a callback that cannot fire (`GameExplanation.md` §
 3. **"N / Free Games Awarded" shrinks away before the free games begin**; **only the left board**
    counts the games remaining.
 4. **"Total Win" is the server's `totalFreeGamesWin`**; the triggering game's win is not added.
+   Re-confirmed 2026-12-24, although the reference adds it (its win box starts the round at the
+   triggering win, 0.68, and "Total Win" shows 2.70 with it).
 5. **The cascade waits for the penguins** to land on the tree before the next fall.
 6. **The tree starts empty each free game.**
 7. **A retrigger looks like the trigger**, except the left board stays and N is added to its count.
@@ -150,6 +176,12 @@ must never stall waiting on a callback that cannot fire (`GameExplanation.md` §
 10. **Every figure shown is the server's** — the games awarded (after the cap), the remaining count,
     the total win. The client never works them out, so it can't drift from the backend.
 11. **The free games change the background and the music** (what they change to: art / audio, below).
+12. **The tree empties as every game starts, the base game too** (owner, 2026-12-24): the penguins
+    vanish and the blue drains (the reference: about 1.2 s, top down).
+13. **Many penguins at once** (owner, 2026-12-24): as in the reference, each leaves as the one before
+    lands (a flight is ~0.3 s), but those flying to the crown 0.1 s apart without waiting, so a burst
+    of many doesn't hold the board for long. Quick spin halves the
+    tree's timings; STOP doesn't reach the penguins (it is for the landing only, and they fly after it).
 
 ## Still needed — art, audio and scene
 

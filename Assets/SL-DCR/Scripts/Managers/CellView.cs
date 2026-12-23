@@ -524,6 +524,41 @@ public class CellView : MonoBehaviour
         activeSequence.OnComplete(cachedOnExplodeComplete);
     }
 
+    // The Bonus (the penguin) as it bursts: it doesn't break — it leaves for the tree (BonusTreeView
+    // flies a penguin from here, over this cell), so the symbol goes at once. As PlayExplodeAnimation:
+    // numberToLeave > 0 leaves the cell's win (IsShowingNumber), and onComplete is told at the end.
+    internal void PlayLeave(Action<CellView> onComplete, double numberToLeave = 0)
+    {
+        KillActiveTweens();
+
+        winAmountText.gameObject.SetActive(false);
+        multiplierText.gameObject.SetActive(false);
+        HideSpine();
+        burstEffectImage.enabled = false;
+
+        rectTransform.localScale = Vector3.one;
+        rectTransform.localRotation = Quaternion.identity;
+        symbolImage.enabled = false;
+        symbolImage.transform.localScale = Vector3.one;
+        MarkRenderersDirty();
+
+        activeSequence = DOTween.Sequence();
+        if (numberToLeave > 0)
+        {
+            winAmountText.text = FormatWinAmount(numberToLeave);
+            winAmountText.rectTransform.anchoredPosition = Vector2.zero;
+            winAmountText.transform.localScale = Vector3.zero;
+            winAmountText.gameObject.SetActive(true);
+            MarkRenderersDirty();
+            activeSequence.Insert(0.12f, winAmountText.transform.DOScale(1f, 0.15f).SetEase(Ease.OutBack));
+        }
+        // As long as a burst, so the cell's end comes at the same time as the others'
+        activeSequence.AppendInterval(0.3f);
+
+        pendingCellComplete = onComplete;
+        activeSequence.OnComplete(cachedOnExplodeComplete);
+    }
+
     // The burst of a gem with frames (WinSequence.mp4): its break frames, from breakStart to the end,
     // once at fps on the symbol image scaled by frameScale; the cell's win appears underneath
     // (winAmountText is the cell's first child) a frame in, as the gem cracks, and the shards fly over

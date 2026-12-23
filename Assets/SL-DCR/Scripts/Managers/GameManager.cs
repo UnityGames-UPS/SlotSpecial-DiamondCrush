@@ -15,26 +15,28 @@ public class GameManager : MonoBehaviour
     [SerializeField] private GridView gridView;
     [Tooltip("Diamond Crush's Pay Per Symbol meter (MeterView): one slice lit per destroyed symbol, empty again each game.")]
     [SerializeField] private MeterView meterView;
+    [Tooltip("The Bonus tree right of the board (BonusTreeView): the burst penguins fly to it; it empties as each game starts.")]
+    [SerializeField] private BonusTreeView bonusTreeView;
     [Tooltip("The free games' screen (FreeGameView) — the transition, the background's sprite swap, the top panel and TOTAL PRIZE.")]
     [SerializeField] private FreeGameView freeGameView;
-    [Tooltip("The free games' popups (FeaturePopupView) — \"N FREE GAMES\" and CONGRATULATIONS / COLLECT.")]
+    [Tooltip("Diamond Crush's free-games screens (FeaturePopupView): the board's wash, \"N / Free Games Awarded\", the left board, \"You Are Awesome! / Total Win\".")]
     [SerializeField] private FeaturePopupView featurePopupView;
     [Tooltip("The free games' layer over the board (FramesView) — the frames, their effect, the end orbs and their prizes.")]
     [SerializeField] private FramesView framesView;
 
-    [Header("Free Games Timings (ATFreeGamesBonus.md)")]
-    [Tooltip("How long FEATURE COMPLETE holds before the prize reveal (§5.6; owner: about 1 s).")]
-    [SerializeField] private float featureCompleteHold = 1f;
-    [Tooltip("A free game whose frames changed but that won nothing: the hold AFTER the frame effect ends, before the next game (§5.4; owner: 0.5 s).")]
-    [SerializeField] private float frameOnlyHold = 0.5f;
-    [Tooltip("A free game with no frame change and no win: the hold before the next game (§5.4; owner: 0.5 s).")]
-    [SerializeField] private float nothingHold = 0.5f;
-    [Tooltip("How long the win box takes to count a free game's win up onto the running total (§5.4).")]
-    [SerializeField] private float winCountUpDuration = 1f;
+    [Header("Free Games Timings (the free-games reference, 2026-12-24)")]
+    [Tooltip("From the triggering game's end (or a retriggering free game's) to \"N / Free Games Awarded\"; the tree empties first. Reference: ~0.33 s.")]
+    [SerializeField] private float freeGamesAwardedDelay = 0.33f;
+    [Tooltip("From the awarded text gone to the first free game, which starts on its own (owner: no START).")]
+    [SerializeField] private float firstFreeGameDelay = 0.5f;
+    [Tooltip("From a free game's board settling to the next game (reference: about 0.5-1 s).")]
+    [SerializeField] private float nextFreeGameDelay = 0.6f;
+    [Tooltip("From the last free game's board settling to TAKE and \"You Are Awesome!\" (reference: ~0.35 s).")]
+    [SerializeField] private float freeGamesEndDelay = 0.35f;
 
     // The big-win popup: on again (owner, 2026-11-20) with AT's big_win Spine — one tier, at
-    // bigWinMultiplierThreshold. The free games show it too (owner, 2026-11-23): for every game with an
-    // Orange hit, else a ways win at the threshold (FreeGameBigWinAmount). Never on the trigger spin.
+    // bigWinMultiplierThreshold. Base games only: Diamond Crush's free games show none (the reference
+    // and the owner's description have none, 2026-12-24), and never on the trigger spin.
     private const bool BigWinPopupEnabled = true;
 
     [Header("Win Settings")]
@@ -61,18 +63,15 @@ public class GameManager : MonoBehaviour
     internal int savedAutoPlayRemainingRounds;
     internal int savedAutoPlayTotalRounds;
 
-    // The free games (ATFreeGamesBonus.md) — true from the transition in to the transition out. The
-    // name is inherited from the free-spins games; UIManager and SlotView read it.
+    // The free games (FreeGames.md) — true from the trigger's hand-over to TAKE. The name is inherited
+    // from the free-spins games; UIManager and SlotView read it.
     internal bool isInFreeSpins;
-    // What the win box shows during the bonus: the running total as the player has seen it — each
-    // game's win counted up onto it, each end orb's prize added. Ends on the server's totalWin.
+    // What the win box shows during the round: the free games' wins so far (the triggering game's not
+    // included, owner), stepped up as each pay phase bursts and set to the server's totalWin as each
+    // game ends.
     internal double freeSpinsRoundWin;
-    // The round's games so far (the server's totalAwarded) — a retrigger adds the change in it.
-    private int freeGamesTotalAwarded;
-    // The count the top panel shows during the next game: the last result's remaining.
+    // The games still to play before the next free game starts: the last result's remaining.
     private int freeGamesShownRemaining;
-    // The board the bonus was triggered on, put back on the reels when it ends (§8).
-    private List<List<int>> triggerMatrix;
 
     // A feature holding the shown balance back while the server's already includes its pay: the free
     // games, for the whole round — the server credits each game as it is won, the player sees it all
@@ -134,6 +133,15 @@ public class GameManager : MonoBehaviour
             meterView.Configure(gameConfig);
             meterView.ShowSectionValues(currentBetAmount);
         }
+
+        // The tree's labels come from the init's award table; it starts empty.
+        if (bonusTreeView != null)
+        {
+            bonusTreeView.Configure(gameConfig);
+            bonusTreeView.SetQuickSpinMode(IsQuickBoard());
+        }
+        // A burst penguin leaves its cell for the tree — only when there is a tree to fly to.
+        if (gridView != null) gridView.SetPenguinLeaves(bonusTreeView != null ? OnPenguinLeaves : null);
 
         isInitialized = true;
         currentState = GameState.Idle;
@@ -299,13 +307,13 @@ public class GameManager : MonoBehaviour
 
         uiManager.OnSpinStarted();
 
-        // A free game: the count goes down as it starts (it includes this game — "LAST SPIN" at 1),
-        // and the reels all start together (ATFreeGamesBonus.md §5.1, §5.2).
-        if (isInFreeSpins && freeGameView != null) freeGameView.ShowRemaining(freeGamesShownRemaining);
+        // The tree empties as every game starts, free games included (FreeGames.md decision 6; in the
+        // base game, owner 2026-12-24): its penguins vanish and the blue drains.
+        if (bonusTreeView != null) bonusTreeView.Clear();
 
-        // The last game's Orange-hit amounts go as this one starts; the frames stay (owner, 2026-11-23).
-        // Their hidden BlueOrb cells come back with SlotView.StartSpin.
-        if (isInFreeSpins && framesView != null) framesView.HideHitAmounts();
+        // A free game: the left board's count drops as it starts — the games left after this one,
+        // the remaining its result will carry (FreeGames.md decision 8; 0 on the last game).
+        if (isInFreeSpins && featurePopupView != null) featurePopupView.SetRemaining(Mathf.Max(0, freeGamesShownRemaining - 1));
 
         // The board spins at once, streaming filler while the result is on its way; it lands in
         // SpinRoutine once the result is in.
@@ -336,6 +344,7 @@ public class GameManager : MonoBehaviour
         currentState = GameState.Stopping;
         SpinResult result = lastResult;
         spinRunningWin = 0;
+        penguinsSentThisGame = 0;
 
         // The meter starts empty as the new board drops in, its values at the bet the server played
         // (in a free game, the triggering game's bet).
@@ -357,21 +366,49 @@ public class GameManager : MonoBehaviour
             }
         }
 
-        // The meter ends on the result's own figure, whatever was shown along the way.
-        if (meterView != null) meterView.ShowLit(result.meterSlicesLit);
+        // The tree took one penguin per destroyed Bonus cell: it should end on the server's count.
+        if (bonusTreeView != null && gridView != null && penguinsSentThisGame != result.bonusDestroyed)
+        {
+            Debug.LogWarning($"[GameManager] {penguinsSentThisGame} penguins flew to the tree but the server counts {result.bonusDestroyed} Bonus destroyed this game.");
+        }
+
+        // The last cascade is over: the meter empties, every label back on the normal font (owner,
+        // 2026-12-24 — it used to stay lit until the next spin).
+        if (meterView != null) meterView.ResetMeter();
 
         OnBoardSettled();
     }
 
-    // A pay phase's cells burst: the meter lights up to the server's slice count after it, and in the
-    // base game the win box steps up by the phase's win (the server's). The free games keep AT's win box
-    // (the round's total, counted up at each game's end) until they are reworked.
+    private System.Action cachedReleaseFall;
+    private int penguinsSentThisGame;
+
+    // A penguin has burst (GridView, as its cell bursts: a destroyed Bonus cell — counting them gives
+    // the server's bonusDestroyed, FreeGames.md): it flies to the tree, and the board's next fall
+    // waits until it has landed (FreeGames.md decision 5).
+    private void OnPenguinLeaves(Vector3 cellCentre, float cellHeight)
+    {
+        if (bonusTreeView == null || gridView == null) return;
+        penguinsSentThisGame++;
+        if (cachedReleaseFall == null) cachedReleaseFall = gridView.ReleaseFall;
+        gridView.HoldFall();
+        bonusTreeView.AddPenguin(cellCentre, cellHeight, cachedReleaseFall);
+    }
+
+    // A pay phase's cells burst: the meter lights up to the server's slice count after it, and the win
+    // box steps up by the phase's win (the server's) — in the base game this game's win, in the free
+    // games the round's running total.
     private void OnPayPhaseDestroyed(PayPhase phase)
     {
         if (phase == null) return;
         if (meterView != null) meterView.LightTo(phase.MeterSlicesAfter);
 
-        if (!isInFreeSpins && phase.Win > 0)
+        if (phase.Win <= 0) return;
+        if (isInFreeSpins)
+        {
+            freeSpinsRoundWin += phase.Win;
+            uiManager.SetWinDisplay(freeSpinsRoundWin);
+        }
+        else
         {
             spinRunningWin += phase.Win;
             uiManager.SetWinDisplay(spinRunningWin);
@@ -432,8 +469,7 @@ public class GameManager : MonoBehaviour
             double totalPay = GetTotalPay();
             double multiplier = totalPay > 0 ? (lastResult.winAmount / totalPay) : 0;
 
-            // The base game's big win. The free games never come through here — they show theirs from
-            // PlayFreeGame (FreeGameBigWinAmount).
+            // The base game's big win. The free games never come through here (PlayFreeGame).
             if (IsBigWin(multiplier))
             {
                 uiManager.DisableControlsDuringWinAnimation();
@@ -459,7 +495,7 @@ public class GameManager : MonoBehaviour
     }
 
     // Whether a base-game win of this many times the total bet gets the big-win popup: never while it
-    // is switched off. The free games have their own rule (FreeGameBigWinAmount).
+    // is switched off. The free games show none.
     private bool IsBigWin(double multiplier)
     {
         return BigWinPopupEnabled && !isInFreeSpins && multiplier >= bigWinMultiplierThreshold;
@@ -613,6 +649,7 @@ public class GameManager : MonoBehaviour
     {
         currentSpinSpeed = speed;
         if (gridView != null) gridView.SetQuickSpinMode(IsQuickBoard());
+        if (bonusTreeView != null) bonusTreeView.SetQuickSpinMode(IsQuickBoard());
     }
 
     // The board has two paces (Sweet Bonanza's): normal, and quick for Turbo and Quick Spin alike.
@@ -731,346 +768,166 @@ public class GameManager : MonoBehaviour
 
     #region Free Games
 
-    // Aladdin's Treasure's Free Games Bonus (ATFreeGamesBonus.md). GameManager runs the sequence; the
-    // views animate and call back. Every figure is the server's (payload.freeGames); the client counts
-    // nothing itself but the win box's running total, which it checks against the server's at the end.
+    // Diamond Crush's free games (FreeGames.md, as the free-games reference — measured frame by frame,
+    // 2026-12-24). GameManager runs the sequence; FeaturePopupView, BonusTreeView and the board show it
+    // and call back. Every figure shown is the server's (payload.freeGames). No music or sound yet
+    // (owner, 2026-12-24); no background change until its art comes.
 
-    // A base-game spin that triggers the free games.
+    // A base game that awarded free games.
     private bool IsFreeGamesTrigger(SpinResult result)
     {
         if (isInFreeSpins || result == null || result.freeGames == null) return false;
         return result.freeGames.present && result.freeGames.triggered;
     }
 
-    // The trigger (§3, §4):
-    //  1. the game is taken over; the trigger spin's own win only reaches the balance — no win
-    //     presentation, the win box untouched (§3.2), and never the big win, whatever it wins (owner,
-    //     2026-11-23) — and from here the shown balance is held;
-    //  2. the BlueOrbs loop (no dim);
-    //  3. "N FREE GAMES" pops in, holds, pops out;
-    //  4. the transition — behind it the orbs stop, the free-games background and top panel come in,
-    //     the win box goes to 0 and the filler switches to the free games';
-    //  5. after it, in view, the Blue frames appear on the triggering positions with their effect;
-    //  6. START.
+    // The trigger, once the triggering game's last cascade is over (its penguins on the tree):
+    //  1. the game is the round's: the buttons locked, the balance held as it is now (the triggering
+    //     game's win already in it — the round's total won't include it, owner), no big win;
+    //  2. the tree empties (its penguins vanish, the blue drains);
+    //  3. "N / Free Games Awarded" grows in with the board's wash; once it is up the left board fades
+    //     in showing N; it holds, then shrinks away as the wash goes;
+    //  4. the first free game starts on its own (owner: no START).
     private IEnumerator PlayFreeGamesTrigger(SpinResult result)
     {
         FreeGamesData award = result.freeGames;
-        triggerMatrix = result.resultMatrix;
-
         BeginFeatureSession(result);
 
         heldBalance = playerData != null ? playerData.balance : 0;
         balanceHeld = true;
         uiManager.UpdateBalanceDisplay();
 
-        int orbId = gameConfig != null ? gameConfig.freeSpinsSymbolId : -1;
-        if (slotView != null) slotView.LoopSymbolCells(orbId);
+        isInFreeSpins = true;
+        freeSpinsRoundWin = 0;
+        freeGamesShownRemaining = award.remaining;
 
-        yield return ShowGamesAwarded(award.totalAwarded);
+        if (bonusTreeView != null) bonusTreeView.Clear();
+        yield return new WaitForSeconds(freeGamesAwardedDelay);
 
-        void Covered()
+        int remaining = award.remaining;
+        yield return ShowGamesAwarded(award.awarded, () =>
         {
-            if (slotView != null)
-            {
-                slotView.ClearWinPresentation();
-                slotView.SetFreeGamesFiller(true);
-            }
+            if (featurePopupView != null) featurePopupView.ShowRemainingBoard(remaining);
+        });
 
-            isInFreeSpins = true;
-            freeGamesTotalAwarded = award.totalAwarded;
-            freeGamesShownRemaining = award.remaining;
-            freeSpinsRoundWin = 0;
-
-            if (freeGameView != null)
-            {
-                freeGameView.ShowFreeGamesLook(true);
-                freeGameView.ShowRemaining(award.remaining);
-            }
-
-            uiManager.SetWinDisplay(0);
-            AudioManager.Instance?.PlayFreeSpinsMusic();
-        }
-
-        yield return PlayTransition(Covered);
-
-        bool framesShown = framesView == null;
-        if (framesView != null) framesView.ShowFrames(award.frameLevels, () => framesShown = true);
-        yield return new WaitUntil(() => framesShown);
-
-        pendingFeatureStart = BeginFreeGames;
-        uiManager.SetSpinButtonMode(UIManager.SpinButtonMode.FeatureStart);
+        yield return new WaitForSeconds(firstFreeGameDelay);
+        StartNextFreeGame();
     }
 
-    // START: the first free game, straight away. The rest follow on their own.
-    private void BeginFreeGames()
+    // The next free game, on its own. The win box shows the round's total so far (0 before the first:
+    // the triggering game's win goes as the round starts).
+    private void StartNextFreeGame()
     {
+        lastResult = null;
         currentState = GameState.Idle;
-
-        // Out of the explicit START mode, so the games can put the button into Stop.
-        uiManager.ReleaseSpinButton(false);
+        uiManager.SetWinDisplay(freeSpinsRoundWin);
         RequestSpin();
     }
 
-    // One free game, once its reels have landed (§5.3–§5.5):
-    //  1. its frame changes, all together, each with the effect (an Orange hit changes no frame);
-    //  2. its Orange hits, all together (V-9, owner 2026-11-23): each hit's BlueOrb plays once, fades
-    //     and leaves the hit's amount on the cell — the symbol stays hidden, the amount stays, until
-    //     the next spin starts;
-    //  3. at most one big win (FreeGameBigWinAmount): the Orange hits' cash, else a ways win at the
-    //     threshold;
-    //  4. its ways wins — the overall win only — with the win box counting this game's win (ways +
-    //     Orange hits) up onto the running total; or a short hold when it had no ways win;
-    //  5. a retrigger, when the round's total grew: the orbs loop and "N FREE GAMES" shows the games
-    //     actually added (a retrigger at the cap adds none and plays as an ordinary game);
-    //  6. the next game — or, after the last, the end phase.
+    // One free game, once its last cascade is over (it played like a base game: the meter, the
+    // penguins, the win box stepping up):
+    //  1. the win box lands on the server's total so far;
+    //  2. a retrigger: the tree empties and "N / Free Games Awarded" shows again — the left board
+    //     stays, its count taking the new games (owner);
+    //  3. the next game after a short pause — or, after the last, the end.
     private IEnumerator PlayFreeGame(SpinResult result)
     {
         currentState = GameState.ShowingWin;
-        uiManager.SetSpinStopButtonStates(isSpinningState: true, isInteractable: false);
+        uiManager.SetSpinStopButtonStates(isSpinningState: false, isInteractable: false);
 
         FreeGamesData game = result != null ? result.freeGames : null;
         if (game == null || !game.present)
         {
-            // Should never happen inside the bonus. Ending the round is the one safe reading: the
-            // win box and CONGRATULATIONS show what has been shown so far, the balance the server's.
+            // Should never happen inside the round. Ending it is the one safe reading: the total
+            // shows what has been shown so far, the balance the server's.
             Debug.LogError("[GameManager] A free game's result carried no freeGames block — ending the round.");
             lastResult = null;
             yield return PlayFreeGamesEnd(null);
             yield break;
         }
 
-        // 1. Frames — new and upgraded; an Orange hit changes none.
-        bool framesChanged = false;
-        var hitCells = new List<int>();
-        foreach (FrameChange change in game.changes)
+        // 1. The server's total is the one that counts.
+        if (System.Math.Abs(freeSpinsRoundWin - game.totalWin) > 0.005)
         {
-            if (change.IsOrangeHit) hitCells.Add(change.cell);
-            else framesChanged = true;
+            Debug.LogWarning($"[GameManager] Free games: the pay phases add up to {freeSpinsRoundWin:0.00} but the server's total so far is {game.totalWin:0.00} — showing the server's.");
         }
+        freeSpinsRoundWin = game.totalWin;
+        uiManager.SetWinDisplay(freeSpinsRoundWin);
 
-        if (framesChanged && framesView != null)
+        // 2. A retrigger (the cap can leave it awarding none: then it plays as an ordinary game).
+        if (game.triggered && game.awarded > 0)
         {
-            bool applied = false;
-            framesView.ApplyChanges(game.changes, () => applied = true);
-            yield return new WaitUntil(() => applied);
-        }
+            if (bonusTreeView != null) bonusTreeView.Clear();
+            yield return new WaitForSeconds(freeGamesAwardedDelay);
 
-        // 2. Orange hits: the reel BlueOrb hands over to FramesView's Blue orb in the same frame.
-        if (hitCells.Count > 0 && framesView != null)
-        {
-            if (slotView != null) slotView.KeepCellsHidden(hitCells);
-            bool revealed = false;
-            framesView.RevealHits(game.changes, () => revealed = true);
-            yield return new WaitUntil(() => revealed);
-        }
-
-        // 3. The big win, before the ways wins.
-        double bigWin = FreeGameBigWinAmount(result, game);
-        if (bigWin > 0) yield return ShowFreeGameBigWin(bigWin);
-
-        // 4. Wins. The win box counts the whole game's win — ways + Orange hits — onto the round's.
-        double gameWin = result.lineWinAmount + game.orangeHitCash;
-        if (gameWin > 0)
-        {
-            uiManager.CountWinDisplay(freeSpinsRoundWin, freeSpinsRoundWin + gameWin, winCountUpDuration);
-            freeSpinsRoundWin += gameWin;
-        }
-
-        bool hasWays = result.lineWinAmount > 0 && result.winLines != null && result.winLines.Count > 0;
-        if (hasWays && slotView != null)
-        {
-            // Free games stop after the total — every winning symbol twice, in step — and the next
-            // game follows (SlotView.PlayTwoPhaseWinLines skips the walk while isInFreeSpins).
-            bool presented = false;
-            slotView.ShowWinLineAnimation(result.winLines, result.lineWinAmount, () => presented = true);
-            yield return new WaitUntil(() => presented);
-        }
-        else
-        {
-            // Frames but no win: 0.5 s after the effect has ended. Nothing at all: 0.5 s. An Orange
-            // hit's win (no ways win) holds at least until its count-up has finished.
-            float hold = framesChanged ? frameOnlyHold : nothingHold;
-            if (gameWin > 0) hold = Mathf.Max(hold, winCountUpDuration);
-            yield return new WaitForSeconds(hold);
-        }
-
-        // 5. Retrigger.
-        int added = game.totalAwarded - freeGamesTotalAwarded;
-        if (game.totalAwarded > 0) freeGamesTotalAwarded = game.totalAwarded;
-
-        if (added > 0)
-        {
-            if (slotView != null) slotView.LoopSymbolCells(gameConfig != null ? gameConfig.freeSpinsSymbolId : -1);
-            yield return ShowGamesAwarded(added);
-            if (slotView != null) slotView.ClearWinPresentation();
-
-            // The count goes up by what was added; it comes down by one as the next game starts.
-            if (freeGameView != null) freeGameView.ShowRemaining(freeGamesShownRemaining + added);
+            int withNew = game.remaining;
+            yield return ShowGamesAwarded(game.awarded, () =>
+            {
+                if (featurePopupView != null) featurePopupView.SetRemaining(withNew);
+            });
         }
 
         freeGamesShownRemaining = game.remaining;
-
-        // 6. On.
+        if (featurePopupView != null) featurePopupView.SetRemaining(game.remaining);
         lastResult = null;
         uiManager.UpdateBalanceDisplay();
 
+        // 3. On.
         if (game.isCompleted || !game.inFreeGames)
         {
             yield return PlayFreeGamesEnd(game);
             yield break;
         }
 
-        currentState = GameState.Idle;
-        RequestSpin();
+        yield return new WaitForSeconds(nextFreeGameDelay);
+        StartNextFreeGame();
     }
 
-    // A free game's big win (owner, 2026-11-23) — one at most: the Orange hits' combined cash whenever
-    // there are any (every hit is 10x total bet, so always), else the ways win when it reaches
-    // bigWinMultiplierThreshold. A game with both shows the Orange hits' only. 0: no big win.
-    private double FreeGameBigWinAmount(SpinResult result, FreeGamesData game)
-    {
-        if (!BigWinPopupEnabled) return 0;
-        if (game.orangeHitCash > 0) return game.orangeHitCash;
-
-        double totalPay = GetTotalPay();
-        double ways = result.lineWinAmount;
-        return totalPay > 0 && ways > 0 && ways / totalPay >= bigWinMultiplierThreshold ? ways : 0;
-    }
-
-    // The big-win popup inside a free game, waited out: it closes on its own or on TAKE. Its close puts
-    // the button back to the free games' greyed Stop. No popup in the scene: nothing to wait for.
-    private IEnumerator ShowFreeGameBigWin(double amount)
-    {
-        bool closed = false;
-        uiManager.ShowUniversalWinPopup(WinPopupType.BigWin, amount, () => closed = true);
-        if (!uiManager.IsSpecialWinActive) closed = true;
-        yield return new WaitUntil(() => closed);
-    }
-
-    // The end (§5.6–§8):
-    //  1. FEATURE COMPLETE, briefly;
-    //  2. every framed position empties — frame and symbol;
-    //  3. TOTAL PRIZE (blank) and every end orb pop in together;
-    //  4. one orb at a time — all Blue, then Purple, then Yellow; within a colour reel by reel, top to
-    //     bottom — plays its jewel Spine once, fades away, and its prize appears; TOTAL PRIZE counts up
-    //     by it and the win box steps up as the number appears (owner, 2026-11-19);
-    //  5. CONGRATULATIONS counts up to the bonus total; COLLECT;
-    //  6. the transition — behind it the base game comes back with the triggering board, the balance
-    //     is released and the win box keeps the total until the next spin.
-    // last is null only when the bonus has to end without its last result.
+    // The end, after the last free game:
+    //  1. the button turns to TAKE and "You Are / Awesome! / total / Total Win" grows in with the wash
+    //     (the total: the server's totalFreeGamesWin, the triggering game's win not added — owner);
+    //     the tree empties as it is up; the balance is still held, the left board shows 0;
+    //  2. TAKE: the balance takes the round's pay, the win box goes back to GOOD LUCK! and the button to
+    //     SPIN at once; the total, the wash and the left board fade out. The last free game's board stays.
+    // last is null only when the round has to end without its last result.
     private IEnumerator PlayFreeGamesEnd(FreeGamesData last)
     {
         currentState = GameState.ShowingWin;
         uiManager.SetSpinStopButtonStates(isSpinningState: false, isInteractable: false);
 
-        if (freeGameView != null) freeGameView.ShowFeatureComplete();
-        yield return new WaitForSeconds(featureCompleteHold);
-
-        var prizes = new List<EndPrize>();
-        if (last != null && last.endPrizes != null) prizes.AddRange(last.endPrizes);
-
-        int reelCount = gameConfig != null ? gameConfig.reelCount : 5;
-        prizes.Sort((a, b) =>
-        {
-            if (a.level != b.level) return a.level.CompareTo(b.level);                          // Blue, Purple, Yellow
-            int byReel = (a.cell % reelCount).CompareTo(b.cell % reelCount);                  // reel by reel
-            return byReel != 0 ? byReel : (a.cell / reelCount).CompareTo(b.cell / reelCount); // top to bottom
-        });
-
-        var cells = new List<int>(prizes.Count);
-        foreach (EndPrize prize in prizes) cells.Add(prize.cell);
-
-        // Any win presentation goes first: its teardown would put the hidden symbols back.
-        if (slotView != null)
-        {
-            slotView.ClearWinPresentation();
-            slotView.SetCellsHidden(cells);
-        }
-        if (framesView != null) framesView.ResetAll();
-
-        if (prizes.Count > 0)
-        {
-            if (freeGameView != null) freeGameView.PopInTotalPrize();
-
-            bool popped = framesView == null;
-            if (framesView != null) framesView.PopInOrbs(prizes, () => popped = true);
-            yield return new WaitUntil(() => popped);
-
-            double prizeSoFar = 0;
-            foreach (EndPrize prize in prizes)
-            {
-                prizeSoFar += prize.cash;
-                freeSpinsRoundWin += prize.cash;
-
-                // The totals move when the orb's number appears — after its animation and fade.
-                double totalPrize = prizeSoFar;
-                double roundWin = freeSpinsRoundWin;
-                float countDuration = framesView != null ? framesView.PrizeHold : 0f;
-                void PrizeShown()
-                {
-                    if (freeGameView != null) freeGameView.CountTotalPrizeTo(totalPrize, countDuration);
-                    uiManager.SetWinDisplay(roundWin);
-                }
-
-                if (framesView == null)
-                {
-                    PrizeShown();
-                    continue;
-                }
-
-                bool revealed = false;
-                framesView.RevealOrb(prize, PrizeShown, () => revealed = true);
-                yield return new WaitUntil(() => revealed);
-            }
-        }
-
-        // The server's total is the one that counts.
-        if (last != null)
-        {
-            if (System.Math.Abs(freeSpinsRoundWin - last.totalWin) > 0.005)
-            {
-                Debug.LogWarning($"[GameManager] Free games: the win box reached {freeSpinsRoundWin:0.00} but the server's total is {last.totalWin:0.00} — showing the server's.");
-            }
-            freeSpinsRoundWin = last.totalWin;
-        }
+        if (last != null) freeSpinsRoundWin = last.totalWin;
         uiManager.SetWinDisplay(freeSpinsRoundWin);
 
-        bool collected = featurePopupView == null;
-        if (featurePopupView != null) featurePopupView.ShowCongratulations(freeSpinsRoundWin, () => collected = true);
-        yield return new WaitUntil(() => collected);
+        yield return new WaitForSeconds(freeGamesEndDelay);
 
-        void Covered()
+        bool taken = false;
+        pendingFeatureTake = () => taken = true;
+        uiManager.SetSpinButtonMode(UIManager.SpinButtonMode.FeatureTake);
+
+        if (featurePopupView != null)
         {
-            if (featurePopupView != null) featurePopupView.HideImmediate();
-            if (framesView != null) framesView.ResetAll();
-            if (freeGameView != null) freeGameView.ShowFreeGamesLook(false);
-
-            if (slotView != null)
+            featurePopupView.ShowTotal(freeSpinsRoundWin, () =>
             {
-                slotView.SetFreeGamesFiller(false);
-                if (triggerMatrix != null) slotView.RestoreBoard(triggerMatrix);
-            }
-
-            // The hold is off: the balance shown is the server's again.
-            balanceHeld = false;
-            uiManager.UpdateBalanceDisplay();
-            AudioManager.Instance?.PlayBgMusic();
+                if (bonusTreeView != null) bonusTreeView.Clear();
+            });
+        }
+        else if (bonusTreeView != null)
+        {
+            bonusTreeView.Clear();
         }
 
-        yield return PlayTransition(Covered);
+        yield return new WaitUntil(() => taken);
 
-        double bonusTotal = freeSpinsRoundWin;
+        // The hand-back: the hold is off, the balance shown is the server's again.
         isInFreeSpins = false;
-        freeGamesTotalAwarded = 0;
-        freeGamesShownRemaining = 0;
+        balanceHeld = false;
         freeSpinsRoundWin = 0;
-        triggerMatrix = null;
+        freeGamesShownRemaining = 0;
         lastResult = null;
 
-        // Spin again, without clearing the win box: it keeps the bonus total until the next spin.
-        uiManager.ReleaseSpinButton(true);
+        uiManager.UpdateBalanceDisplay();
+        uiManager.SetSpinButtonMode(UIManager.SpinButtonMode.Spin);
         uiManager.SetFeatureButtonLock(false);
-        uiManager.SetWinDisplay(bonusTotal);
+        if (featurePopupView != null) featurePopupView.HandBack();
         currentState = GameState.Idle;
 
         if (ShouldResumeAutoPlay())
@@ -1079,26 +936,18 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // "N FREE GAMES"; returns once the popup has gone.
-    private IEnumerator ShowGamesAwarded(int games)
+    // "N / Free Games Awarded"; onUp runs once it is up, and this returns once it has gone.
+    private IEnumerator ShowGamesAwarded(int games, System.Action onUp)
     {
-        bool closed = featurePopupView == null;
-        if (featurePopupView != null) featurePopupView.ShowGamesAwarded(games, () => closed = true);
-        yield return new WaitUntil(() => closed);
-    }
-
-    // The full-screen transition; covered runs while it hides the screen. Returns once it has ended.
-    private IEnumerator PlayTransition(System.Action covered)
-    {
-        if (freeGameView == null)
+        if (featurePopupView == null)
         {
-            covered?.Invoke();
+            onUp?.Invoke();
             yield break;
         }
 
-        bool done = false;
-        freeGameView.PlayTransition(covered, () => done = true);
-        yield return new WaitUntil(() => done);
+        bool closed = false;
+        featurePopupView.ShowGamesAwarded(games, onUp, () => closed = true);
+        yield return new WaitUntil(() => closed);
     }
 
     #endregion
