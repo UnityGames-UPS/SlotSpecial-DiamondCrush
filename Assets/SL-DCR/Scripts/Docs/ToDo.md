@@ -15,6 +15,8 @@ free games are still AT's, deferred until the base game works (owner). Docs: `Ga
 
 ## Next up
 
+- [ ] **(owner, optional)** Unused, delete when you like: `AwardedPopup` and `CongratulationsPopup`
+      under `FeaturePopupView`, and `BonusWinPopup`.
 - [ ] **(owner, scene) The free games' screens** — Tools › SL-DCR › Board Setup › **"Set up the free
       games' screens"** (**press it again** after the look change of 2026-12-24 and again after
       "Free Games Awarded" became an image: it makes and wires `Label Image`): makes the board's wash (`FreeGamesWash`, a
@@ -58,10 +60,8 @@ free games are still AT's, deferred until the base game works (owner). Docs: `Ga
       drop it. If kept, its scatter text ("3 or more Bonus symbols…") needs 4 destroyed.
 
 **Code:**
-- [ ] **The old paytable texts** — `UIManager.paytableTexts` still names AT's 7 old paytable texts (not
-      on the new rules page) and logs a warning for each at start-up and on every bet change: empty
-      the list (owner, scene) or stop the code filling it. The line-count label (243 / "0 LINES")
-      goes too — Diamond Crush pays through the meter.
+- [ ] **The line-count label** (243 / "0 LINES") goes — Diamond Crush pays through the meter. (AT's
+      paytable code went 2026-12-24, Done.)
 
 **Scene (owner):**
 - [ ] **(owner, scene) The gems' glow and break frames** — Tools › SL-DCR › Board Setup › **"Set the
@@ -240,13 +240,17 @@ Both sit in `SocketIOManager` (protected). Left as they are; not part of making 
 
 ## Last: remove AT's code
 
-- [ ] **Remove AT-only code** once the free games are Diamond Crush's: `SlotView`'s reels,
-      `FramesView`, the frames / orbs flow, the ways-win walk, the BlueOrb anticipation, the end orbs'
-      Spine fields, AT's idle `GameConfig` fields (file deletions by the owner, last).
-- [ ] **Names, as code is touched:** comments citing the deleted `ATFreeGamesBonus.md` (`GameDataModels`,
-      `GameManager`, `SlotView`, `FramesView`, `FreeGameView`, `FeaturePopupView`, `UIManager`) —
-      rewrite, keeping the lesson; `AudioManager`'s header "Audio Clips - Aladdin's Treasure";
-      `GameManager`'s "Free Games Timings (ATFreeGamesBonus.md)"; `Tools > SL-AT > …` in comments.
+- [x] **Remove AT-only code** — done 2026-12-24 (Done, below), as far as the owner wants. **Kept on
+      purpose:** `SlotView.cs` and `SymbolButtonHandler.cs` (owner: may be reused in a reel game; not
+      in this scene any more — re-add the component to use it), with the data only SlotView reads
+      (`GameConfig`'s `paylines`, `wildSymbolId`, `wildMainGameReels`, `wildFreeGameReels`,
+      `freeSpinsSymbolId`, `freeSpinsMinTrigger`, `freeGamesExcludedSymbolIds`; `SpinResult`'s
+      `resultMatrix`, `lineWinAmount`, `winLines`, `WinLine`; `ToColumnLists`); `FreeGameView` (the
+      background change may reuse its transition); `SymbolInfoCard` (keep-or-drop is open, "The base
+      game"); `SpineAnimController` (CellView and UIManager use it); AT's sound clips (sound later).
+- [ ] **Names, as code is touched:** AT names left in comments of files still to change; `Tools >
+      SL-AT > …` in comments. (The `ATFreeGamesBonus.md` citations in the files that stay, and
+      AudioManager's "Aladdin's Treasure" header, were rewritten 2026-12-24.)
 - [ ] **Number fonts** — Diamond Crush's digit sheets each need their glyph table
       (`SpriteGlyphTable.md`; its measuring script is Windows-only — needs a macOS route).
 - [ ] **(owner) Optional cleanup:** `BG/BlackFlim`, the `WheelSpin` audio object,
@@ -265,6 +269,21 @@ Both sit in `SocketIOManager` (protected). Left as they are; not part of making 
 
 ## Done
 
+- [x] **2026-12-24 — AT's code, first part** (owner: "be very careful not to break anything to do
+      with DCR"). Removed, each checked to have no Diamond Crush caller: `GameManager`'s `slotView` and
+      `framesView` references and their calls (the frames' setup, the orb Spines, the free-games
+      filler, the info card's bet refresh); the START button (`FeatureStart`, `OnFeatureStartPressed`,
+      `pendingFeatureStart`, `startSprites` — nothing set it since the free games start on their own);
+      AT's paytable code (`paytableTexts`, `RefreshPaytableTexts`: it only logged a warning per text,
+      as Diamond Crush sends no multipliers); `FreeGamesData.totalAwarded` (read by nothing); the
+      `ATFreeGamesBonus.md` citations. Checked in the scene: nothing but SlotView points into AT's
+      layers; SlotView's start-up hid AT's five win-slot columns (active in the scene), so BoardSetup's
+      **"Switch off AT's board"** switches those layers off before SlotView goes. `SlotIcon.prefab`
+      (with SymbolButtonHandler) is used only by AT's reels and win slots. The owner ran that button
+      (SlotView's component out of `SlotManager`, SymbolButtonHandler off `SlotIcon.prefab` — SlotView
+      adds it back at runtime if it is ever used — and AT's two layers off) and deleted
+      `FramesView.cs`; then **keeping `SlotView.cs`** for reuse (owner), so the button was taken out
+      again and only FramesView's data went: `FreeGamesData`'s frames, `FrameChange`, `EndPrize`.
 - [x] **2026-12-24 — The free games' look, as the reference** (`FeaturePopupView`; Board Setup's "Set
       up the free games' screens" — press it again). Owner: the texts didn't look like the reference;
       the left board's art is given (a placeholder until it comes apart). **The texts:** measured from

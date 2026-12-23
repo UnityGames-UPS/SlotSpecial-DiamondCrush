@@ -5,10 +5,11 @@ using UnityEngine.UI;
 using DG.Tweening;
 
 /// <summary>
-/// The free games' screen (ATFreeGamesBonus.md §4, §5.1, §6.2, §8): the full-screen transition in and
+/// (AT) The free games' screen from Aladdin's Treasure, kept for Diamond Crush's background change
+/// (FreeGames.md, decision 11) — only ResetToBaseGame is called now: the full-screen transition in and
 /// out, the background's sprite swap, the top panel above the slot machine ("N FREE GAMES REMAINING" / "LAST
-/// SPIN" / "FEATURE COMPLETE") and the TOTAL PRIZE panel. The popups are FeaturePopupView's; the frames
-/// and end orbs are FramesView's.
+/// SPIN" / "FEATURE COMPLETE") and the TOTAL PRIZE panel. Diamond Crush's free-games screens are
+/// FeaturePopupView's.
 ///
 /// View layer only. GameManager drives this and is called back when the transition has covered the
 /// screen and when it has finished; this never calls into the game loop. Every reference is optional —

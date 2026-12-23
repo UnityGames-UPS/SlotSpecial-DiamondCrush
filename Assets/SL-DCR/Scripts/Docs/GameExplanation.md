@@ -254,8 +254,8 @@ in 83, ~11.3 games per trigger. The real reel weights are unknown.
 The player's rules page, built by the owner in the scene: `InfoPageObject → InfoPage → Viewport →
 Content`, a scroll view. It is **fixed text** — one TMP object per printed line (`Body (1)` …
 `Body (159)`), so a sentence runs over several objects and the full stops lose their spaces where
-lines join. No code writes into it. (`UIManager.paytableTexts` still names AT's old paytable texts,
-which are not on this page — the info-page item in `ToDo.md`.) Its sections, top to bottom:
+lines join. No code writes into it (AT's paytable code, `UIManager.paytableTexts`, was removed
+2026-12-24). Its sections, top to bottom:
 
 - **Title** "PAYTABLE", then **matching groups**: 4+ of a symbol connected horizontally and/or
   vertically; every symbol in a group is destroyed except the Unstable, Shattering and Shocking wilds;
@@ -342,21 +342,21 @@ Assets/SL-DCR/Scripts/
 │   ├── GridView.cs          Diamond Crush's board: fixed items, the spin, each screen (§5) (~1310)
 │   ├── CellView.cs          one animation slot on the board's animation layer (§5)      (~640)
 │   ├── MeterView.cs         the Pay Per Symbol meter: 12 sections, lit from the server's slices (§5) (~220)
-│   ├── SlotView.cs          (AT) the board: reels, symbols, layers, win presentation     (~2020)
+│   ├── SlotView.cs          (AT) the old reel board — kept for reuse in a reel game; not in the scene (~2020)
 │   ├── SpineAnimController.cs   plays one SkeletonGraphic: Play / Stop / duration (vendor-supplied — leave as is)
 │   ├── UIManager.cs         buttons, panels, popups, autoplay, the win box, jackpots     (~1850)
 │   ├── AudioManager.cs      every cue, one method per cue                                 (~420)
 │   └── PopupManager.cs      connection / error / exit popups                (~720, PROTECTED)
 ├── Editor/                  local editor tooling, gitignored
 │   └── BoardSetup.cs        Tools > SL-DCR > Board Setup: builds, wires and checks the board (ToDo, "The base game")
-├── Feature/                 (AT) the free games' views
-│   ├── FeaturePopupView.cs  "N FREE GAMES", CONGRATULATIONS / COLLECT
-│   ├── FreeGameView.cs      transition, background sprite swap, top panel, TOTAL PRIZE
-│   └── FramesView.cs        the frames and end orbs over the board
+├── Feature/                 the free games' views
+│   ├── FeaturePopupView.cs  Diamond Crush's free-games screens (§6)
+│   └── FreeGameView.cs      (AT) transition, background swap, top panel — kept for the background change
 ├── Helper/
 │   ├── ImageAnimation.cs    sprite-sequence player, single- and two-phase   (~400, PROTECTED)
 │   ├── SpriteTextFormatter.cs   money / digit / X-value formatting for sprite fonts
-│   ├── SymbolInfoCard.cs, SymbolButtonHandler.cs   tap-a-symbol paytable card
+│   ├── SymbolInfoCard.cs    tap-a-symbol card (no tap handler on the new board yet — ToDo)
+│   ├── SymbolButtonHandler.cs   (AT) SlotView's tap handler — kept with SlotView
 │   ├── SpinButtonHoldHandler.cs   hold Spin to open autoplay
 │   └── OrientationChange.cs canvas match polling
 └── Docs/                    these documents (versioned since 2026-12-04)
@@ -387,7 +387,7 @@ the project. Do this after every code change.
 | Layer | Files |
 |---|---|
 | **Model** | `Core/GameDataModels.cs` — wire DTOs, client `GameConfig`/`SpinResult`, and `InitDataConverter` |
-| **View** | `GridView` / `CellView`, `MeterView`, `SlotView` (AT), `UIManager`, `FreeGameView`, `FeaturePopupView`, `FramesView`, `PopupManager` |
+| **View** | `GridView` / `CellView`, `MeterView`, `SlotView` (AT), `UIManager`, `FreeGameView`, `FeaturePopupView`, `PopupManager` |
 | **Controller** | `GameManager` |
 | **Transport edge** | `BackEnd/SocketIOManager.cs` |
 
@@ -1189,15 +1189,15 @@ win number. At the game's end the penguins sent are checked against the result's
 **In the scene:** Board Setup's "Set up the Bonus tree" puts it on
 `RightScoreTree (1)` and wires its spots, the penguin sprite and `GameManager.bonusTreeView`.
 
-### `SlotView` — (AT) the reel board, still in the code
+### `SlotView` — (AT) the reel board, kept for reuse
 
 Aladdin's Treasure's 5 × 3 reel board (~2020 lines). **Diamond Crush doesn't play on it** — its board
-is `GridView` — and its scene object (`SlotShed/SlotMask`) is off. It stays only because **AT's
-free-games flow** (`StartSpin(together)`, `LoopSymbolCells`, `SetCellsHidden` / `KeepCellsHidden`,
-`RestoreBoard`, `SetFreeGamesFiller`) **and the symbol info card** still call it; it goes with the rest
-of AT's code, last (`ToDo.md`, "Last: remove AT's code"). Its layers were the reels, `WinDimOverlay`,
+is `GridView` — and its scene object (`SlotShed/SlotMask`) is off. **Since 2026-12-24 nothing calls
+it and its component is out of the scene** (`SlotManager`); its layers under `SlotObject`
+(`AnimationLayer`, `AnticipationAnimations`), which it used to hide at start, are switched off. The
+script stays for reuse in a reel game (owner), with the `GameDataModels` fields only it reads. Its layers were the reels, `WinDimOverlay`,
 `AnimationLayer` (one slot per cell — the pattern `GridView`'s animation layer follows) and
-`Frames` (`FramesView`).
+`Frames` (AT's `FramesView`, deleted).
 
 What it taught, still useful:
 - **Animations on a static layer, never on moving symbols** — recycled strip icons would need
@@ -1250,13 +1250,13 @@ it can be reused or removed:
 | Data | `GameDataModels` | `payload.freeGames` → `SpinResult.freeGames` (`FreeGamesData`: triggered, in-round, completed, games awarded / remaining, frames, frame changes, Orange hits, running total, end prizes) |
 | Flow | `GameManager` | `PlayFreeGamesTrigger` (orbs loop, "N FREE GAMES", transition, START), `PlayFreeGame` (frames → big win → wins → retrigger → next game), `PlayFreeGamesEnd` (FEATURE COMPLETE, orb reveal, CONGRATULATIONS / COLLECT, transition out, the triggering board back). Timings serialized: `featureCompleteHold`, `frameOnlyHold`, `nothingHold`, `winCountUpDuration` |
 | Board | `SlotView` | reels starting together (`StartSpin(together)`), the free-games filler, looping orbs (`LoopSymbolCells`), hiding cells (`SetCellsHidden`, `KeepCellsHidden`), `RestoreBoard` |
-| Frames | `FramesView` | AT-only: 15 cells of frames, effect, end orbs and prizes |
+| Frames | `FramesView` (deleted 2026-12-24, with its data) | AT-only: 15 cells of frames, effect, end orbs and prizes |
 | Screen | `FreeGameView` | the full-screen transition (with a "swap now" moment while covered), the background's sprite swap, the top panel (REMAINING / LAST SPIN / FEATURE COMPLETE), TOTAL PRIZE |
 | Popups | `FeaturePopupView` | "N FREE GAMES" (back-out pop in, hold, back-in pop out) and CONGRATULATIONS with a count-up and COLLECT greyed until it ends |
 | Win box | `UIManager` | `CountWinDisplay` (count up onto a running total), `SetWinDisplay` (instant) |
 
 **Likely reusable for Diamond Crush's free games:** `BeginFeatureSession`, the autoplay park / resume
-(`SuspendAutoPlayForFeature` / `ResumeAutoPlay`), the START button mode (`FeatureStart`),
+(`SuspendAutoPlayForFeature` / `ResumeAutoPlay`),
 `UIManager.SetFeatureButtonLock`, the balance hold (`GameManager.DisplayBalance` / `balanceHeld` —
 the server credits each free game at once, the player sees it at the end), the transition, the
 popups, the top panel and the win box's count-up. `FramesView` and the orb / frame code have no
@@ -1271,7 +1271,8 @@ that cannot fire.
 ## 7. UIManager
 
 One shared button drives the whole game. `SpinButtonMode` is `Spin`, `Stop`, `AutoplayStop`,
-`BigWinTake`, `FeatureStart`, `FeatureTake`, and a single click handler routes on the current
+`BigWinTake`, `FeatureTake` (START, `FeatureStart`, went 2026-12-24: the free games start on their
+own), and a single click handler routes on the current
 mode, so what the player sees and what the press does cannot disagree. "Explicit" modes (the feature
 and popup ones) outlive the ordinary spin events and are released only by whoever set them —
 `ReleaseSpinButton` returns to Spin without clearing the win box, where `SetSpinButtonMode(Spin)`
@@ -1302,10 +1303,9 @@ Diamond Crush has no such number.
 owns its own payout: in the free games it returns the round's running total. The balance has the
 matching hook, `GameManager.DisplayBalance`.
 
-**The info page's paytable is written from the init** (`UIManager.paytableTexts`, wired): each
-`Pays/IconHolder (n)/Text (TMP)` paired with a symbol id becomes one line per paying count, on the
-init and every bet change (`UpdateBetDisplay` → `RefreshPaytableTexts`). Diamond Crush pays through
-the meter, not a paytable, so this will change.
+**The info page's paytable code is gone** (2026-12-24): AT's `UIManager.paytableTexts` filled AT's
+old paytable texts from the init's multipliers, which Diamond Crush never sends, so it only logged a
+warning per text. Diamond Crush pays through the meter.
 
 **Platform jackpots.** Four buttons (`jackpotButtons`, a list pairing each `Button` with a
 `JackpotTier`) send `JACKPOT_OPEN`; the four `…JackpotText` fields display the values from the init's

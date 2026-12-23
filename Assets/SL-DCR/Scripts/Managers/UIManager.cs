@@ -69,7 +69,6 @@ public class UIManager : MonoBehaviour
     [SerializeField] private ButtonSpriteSet stopSprites;
     [Tooltip("Shared by a feature's Take and the big-win popup Take.")]
     [SerializeField] private ButtonSpriteSet takeSprites;
-    [SerializeField] private ButtonSpriteSet startSprites;
     [SerializeField] private ButtonSpriteSet autoplayStopSprites;
 
     [Header("Auto Play Count")]
@@ -171,18 +170,6 @@ public class UIManager : MonoBehaviour
     [Tooltip("The four tier buttons, each paired with the tier it opens. A list rather than four fields so the tier sits explicitly beside its button.")]
     [SerializeField] private List<JackpotButton> jackpotButtons = new List<JackpotButton>();
 
-    // One paytable text on the info page and the symbol it lists. The id is stated here, like the
-    // jackpot tiers, so the text never depends on the order or names of the holders.
-    [System.Serializable]
-    public class PaytableText
-    {
-        public int symbolId;
-        public TMP_Text text;
-    }
-
-    [Header("Info Page Paytable")]
-    [Tooltip("The info page's paytable texts (InfoPage/…/Pays/IconHolder (n)/Text (TMP)), each with the id of the symbol it shows: Fairy 0, Unicorn 1, Squirrel 2, Mushrooms 3, Lotus 4, A/K 5, Q/J/10/9 7. Written from the init's paytable as payouts at the current bet, at the init and on every bet change. An entry whose symbol has no paytable keeps its scene text.")]
-    [SerializeField] private List<PaytableText> paytableTexts = new List<PaytableText>();
 
     [Header("Ping Display")]
     [SerializeField] private TMP_Text pingText;
@@ -690,12 +677,6 @@ public class UIManager : MonoBehaviour
     {
         switch (spinButtonMode)
         {
-            case SpinButtonMode.FeatureStart:
-                AudioManager.Instance?.PlayPrimaryActionButton();
-                ApplySpinButtonState(SpinButtonMode.FeatureStart, interactable: false);
-                gameManager.OnFeatureStartPressed();
-                return;
-
             case SpinButtonMode.FeatureTake:
                 AudioManager.Instance?.PlayTakeButton();
                 ApplySpinButtonState(SpinButtonMode.FeatureTake, interactable: false);
@@ -782,45 +763,6 @@ public class UIManager : MonoBehaviour
         if (betAmountTextPortrait) betAmountTextPortrait.text = "TOTAL PAY : " + FormatAmount(totalPay);
 
         UpdateBetButtonStates();
-
-        // The paytable shows payouts at this bet, so it follows every change (and the init, which
-        // comes through here too).
-        RefreshPaytableTexts();
-    }
-
-    // The info page's paytable (ported from Wild Jokers, owner 2026-11-27): for each symbol, one line
-    // per paying match count, the full-reel match first — the count, then what it pays for one way at
-    // the current bet: the server's multiplier × the bet per credit. The same figures and format as
-    // SymbolInfoCard's. One line break between lines, as the scene's texts had (the scene file shows a
-    // single break as a blank line).
-    private void RefreshPaytableTexts()
-    {
-        if (paytableTexts == null || gameManager == null || gameManager.gameConfig == null) return;
-
-        GameConfig config = gameManager.gameConfig;
-        double bet = gameManager.currentBetAmount;
-
-        foreach (PaytableText entry in paytableTexts)
-        {
-            if (entry == null || entry.text == null) continue;
-
-            SymbolInfo symbol = config.symbols != null ? config.symbols.Find(s => s.id == entry.symbolId) : null;
-            if (symbol == null || symbol.multipliers == null || symbol.multipliers.Count == 0)
-            {
-                Debug.LogWarning($"[UIManager] Paytable text '{entry.text.name}' names symbol {entry.symbolId}, which has no paytable in the init — its scene text is left as it is.");
-                continue;
-            }
-
-            var lines = new List<string>(symbol.multipliers.Count);
-            int matchCount = config.reelCount;
-            foreach (double multiplier in symbol.multipliers)
-            {
-                lines.Add($"{matchCount}   {(multiplier * bet).ToString("0.###")}");
-                matchCount--;
-            }
-
-            entry.text.text = string.Join("\n", lines);
-        }
     }
 
     private void UpdateBetButtonStates()
@@ -835,7 +777,7 @@ public class UIManager : MonoBehaviour
 
     public void OnSpinButtonHeld()
     {
-        // Spin mode only: the shared button is always visible, so a hold on Stop / Take / Start /
+        // Spin mode only: the shared button is always visible, so a hold on Stop / Take /
         // AutoplayStop has to be rejected here.
         if (spinButtonMode != SpinButtonMode.Spin) return;
 
@@ -1225,15 +1167,14 @@ public class UIManager : MonoBehaviour
     //
     // Modes that share art stay distinct because they answer to different owners: FeatureTake calls
     // back into GameManager for whichever feature showed it, BigWinTake closes the popup.
-    // FeatureStart / FeatureTake are the START and TAKE of a feature round — Free Spins' START before
-    // the first free spin and TAKE after TOTAL WIN (BonusFreeSpins.md §5, §7).
+    // FeatureTake is the free games' TAKE after "You Are Awesome! / Total Win" (FreeGames.md; there is
+    // no START: the games start on their own).
     internal enum SpinButtonMode
     {
         Spin,
         Stop,
         AutoplayStop,
         BigWinTake,
-        FeatureStart,
         FeatureTake
     }
 
@@ -1245,7 +1186,6 @@ public class UIManager : MonoBehaviour
     private static bool IsExplicitMode(SpinButtonMode mode)
     {
         return mode == SpinButtonMode.BigWinTake
-            || mode == SpinButtonMode.FeatureStart
             || mode == SpinButtonMode.FeatureTake;
     }
 
@@ -1282,7 +1222,6 @@ public class UIManager : MonoBehaviour
         {
             case SpinButtonMode.Stop:           set = stopSprites; break;
             case SpinButtonMode.AutoplayStop:   set = autoplayStopSprites; break;
-            case SpinButtonMode.FeatureStart:   set = startSprites; break;
             case SpinButtonMode.FeatureTake:
             case SpinButtonMode.BigWinTake:     set = takeSprites; break;
             default:                            set = spinSprites; break;
@@ -1427,8 +1366,8 @@ public class UIManager : MonoBehaviour
     }
 
     /// <summary>
-    /// The win box, straight to an amount — the free games' end orbs add their prizes this way
-    /// (ATFreeGamesBonus.md §6.3). Ends any count-up still running.
+    /// The win box, straight to an amount — the free games set it to the round's total so far this
+    /// way. Ends any count-up still running.
     /// </summary>
     internal void SetWinDisplay(double amount)
     {

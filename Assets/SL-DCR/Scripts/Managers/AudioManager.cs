@@ -70,7 +70,7 @@ public class AudioManager : MonoBehaviour
     [Tooltip("The CONGRATULATIONS popup at the end of the bonus: once, as it opens and counts up; cut at COLLECT (AT: congrats.mp3). The name is a leftover.")]
     [SerializeField] private AudioClip clipTotalWin;
 
-    [Header("Audio Clips - Aladdin's Treasure")]
+    [Header("Audio Clips - AT's (until Diamond Crush's sounds)")]
     [Tooltip("Each reel landing (AT: reel stop.mp3). Several reels in the same frame (a quick stop) play it once.")]
     [SerializeField] private AudioClip clipReelStop;
 
@@ -321,7 +321,7 @@ public class AudioManager : MonoBehaviour
     // 17. Free games cues. PlayCongratulations is the "N FREE GAMES" popup's (the name is a leftover).
     internal void PlayCongratulations() => PlayUISound(clipCongratulations);
 
-    // 18. Aladdin's Treasure cues (2026-11-24).
+    // 18. AT's cues (2026-11-24), until Diamond Crush's sounds come.
     internal void PlayReelStop()   => PlayOncePerFrame(clipReelStop);
     internal void PlayOrbLand()    => PlayOncePerFrame(clipOrbLand);
     internal void PlayFrameEffect() => PlayOncePerFrame(clipFrameEffect);

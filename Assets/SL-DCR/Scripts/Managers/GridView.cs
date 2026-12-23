@@ -10,7 +10,7 @@ using Spine.Unity;
 
 // The board (owner's layout, 2026-12-10): a fixed set of plain Images placed in the scene and wired by
 // hand — per column, its visible items (one per row) and a buffer — with every symbol animation on a
-// separate animation layer of CellView slots, one per cell, as Aladdin's Treasure does. Nothing is
+// separate animation layer of CellView slots, one per cell, as AT's reels had. Nothing is
 // created at runtime but the watermark layer's images.
 //
 //   - The size comes from the init (Configure); the wiring must match it, or no board plays.

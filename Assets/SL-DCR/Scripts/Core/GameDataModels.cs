@@ -464,7 +464,8 @@ public class GameConfig
     // The init's totalLines (1). What the line-count label shows.
     public int waysCount = 1;
 
-    // Always empty: Diamond Crush has no lines. (AT) read only by SlotView's win walk.
+    // Always empty: Diamond Crush has no lines. (AT) read only by SlotView's win walk (SlotView is kept
+    // for reuse in a reel game, owner 2026-12-24).
     public List<List<int>> paylines = new List<List<int>>();
 
     public List<double> availableBets;
@@ -500,8 +501,8 @@ public class GameConfig
     public int freeGamesExtraAbove;                                     // 7
     public int freeGamesExtraPerBonus;                                  // 5
 
-    // (AT) Read only by Aladdin's Treasure's code, which goes last (ToDo, "Last: remove AT's code").
-    // Set so that code stays idle: Diamond Crush has four wilds, not one; its trigger is destroyed
+    // (AT) Read only by SlotView, kept for reuse in a reel game (owner, 2026-12-24). Set so it stays
+    // idle here: Diamond Crush has four wilds, not one; its trigger is destroyed
     // Bonus symbols, not landed BlueOrbs; and its free games use the same symbols.
     public int wildSymbolId = -1;
     public List<int> wildMainGameReels = new List<int>();
@@ -649,7 +650,7 @@ public class SpinResult
     // Bonus symbols destroyed over the whole game.
     public int bonusDestroyed;
 
-    // (AT) Read only by Aladdin's Treasure's code until it goes (ToDo, "Last: remove AT's code").
+    // (AT) Read only by SlotView, kept for reuse in a reel game (owner, 2026-12-24).
     // resultMatrix is the END board as AT's reels take it ([col][row], row 0 at the top);
     // lineWinAmount is payload.winAmount (= winAmount); winLines is always empty (nothing pays by line
     // or way).
@@ -706,45 +707,12 @@ public class FreeGamesData
     public int total;
     // Free games played so far (0 on the trigger).
     public int played;
-    // (AT) The same figure as total, under the name AT's code reads.
-    public int totalAwarded;
     // Games still to play after this result.
     public int remaining;
 
     // The free games' wins so far, from totalFreeGamesWin (the trigger's own win not included):
     // the round's total on its last game.
     public double totalWin;
-
-    // (AT) Aladdin's Treasure's frames: Diamond Crush has none, so these stay empty (null levels, no
-    // changes, no Orange hits, no end prizes). Read only by AT's code until it goes (ToDo, "Last: remove
-    // AT's code").
-    public List<List<int>> frameLevels;
-    public List<FrameChange> changes = new List<FrameChange>();
-    public double orangeHitCash;
-    public List<EndPrize> endPrizes = new List<EndPrize>();
-}
-
-/// <summary>One BlueOrb landing on a position during the bonus (ATFreeGamesBonus.md §1.3).</summary>
-[Serializable]
-public class FrameChange
-{
-    public int cell;
-    public int fromLevel;
-    public int toLevel;
-    // > 0 on an Orange hit (fromLevel 3 -> toLevel 3).
-    public double orangeHitCash;
-
-    internal bool IsOrangeHit => fromLevel >= 3 && toLevel >= 3;
-}
-
-/// <summary>One framed position's end prize (ATFreeGamesBonus.md §1.5, §6).</summary>
-[Serializable]
-public class EndPrize
-{
-    public int cell;
-    // 1 Blue, 2 Purple, 3 Orange (the Yellow orb).
-    public int level;
-    public double cash;
 }
 
 // A board position, numbered as the server numbers it: Column 0 at the left, Row 0 at the TOP.
@@ -1405,7 +1373,7 @@ public static class InitDataConverter
             }
         }
 
-        // (AT) AT's reels land on the end board.
+        // (AT) SlotView's reels land on the end board.
         int[,] endBoard = result.TumbleSteps.Count > 0
             ? result.TumbleSteps[result.TumbleSteps.Count - 1].MatrixBefore
             : result.InitialMatrix;
@@ -1428,7 +1396,6 @@ public static class InitDataConverter
         data.awarded = server.awarded;
         data.total = server.total;
         data.played = server.played;
-        data.totalAwarded = server.total;
         data.remaining = server.remaining;
         data.totalWin = server.totalFreeGamesWin;
         return data;
@@ -1854,7 +1821,7 @@ public static class InitDataConverter
         return board;
     }
 
-    // (AT) The [col][row] lists AT's reels take.
+    // (AT) The [col][row] lists SlotView's reels take.
     private static List<List<int>> ToColumnLists(int[,] board, int columns, int rows)
     {
         if (board == null) return null;

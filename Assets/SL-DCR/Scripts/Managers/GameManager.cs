@@ -8,9 +8,6 @@ public class GameManager : MonoBehaviour
     [SerializeField] internal SocketIOManager socketManager;
     [SerializeField] internal UIManager uiManager;
     [SerializeField] private PopupManager popupManager;
-    // (AT) The reel board. No longer spun: the free games' AT presentation still calls it until
-    // it is replaced (ToDo, "The free games", "Last: remove AT's code").
-    [SerializeField] private SlotView slotView;
     [Tooltip("Diamond Crush's board (GridView): the drop-in of each game's first screen, then every screen.")]
     [SerializeField] private GridView gridView;
     [Tooltip("Diamond Crush's Pay Per Symbol meter (MeterView): one slice lit per destroyed symbol, empty again each game.")]
@@ -21,8 +18,6 @@ public class GameManager : MonoBehaviour
     [SerializeField] private FreeGameView freeGameView;
     [Tooltip("Diamond Crush's free-games screens (FeaturePopupView): the board's wash, \"N / Free Games Awarded\", the left board, \"You Are Awesome! / Total Win\".")]
     [SerializeField] private FeaturePopupView featurePopupView;
-    [Tooltip("The free games' layer over the board (FramesView) — the frames, their effect, the end orbs and their prizes.")]
-    [SerializeField] private FramesView framesView;
 
     [Header("Free Games Timings (the free-games reference, 2026-12-24)")]
     [Tooltip("From the triggering game's end (or a retriggering free game's) to \"N / Free Games Awarded\"; the tree empties first. Reference: ~0.33 s.")]
@@ -64,7 +59,7 @@ public class GameManager : MonoBehaviour
     internal int savedAutoPlayTotalRounds;
 
     // The free games (FreeGames.md) — true from the trigger's hand-over to TAKE. The name is inherited
-    // from the free-spins games; UIManager and SlotView read it.
+    // from the free-spins games; UIManager reads it.
     internal bool isInFreeSpins;
     // What the win box shows during the round: the free games' wins so far (the triggering game's not
     // included, owner), stepped up as each pay phase bursts and set to the server's totalWin as each
@@ -75,7 +70,7 @@ public class GameManager : MonoBehaviour
 
     // A feature holding the shown balance back while the server's already includes its pay: the free
     // games, for the whole round — the server credits each game as it is won, the player sees it all
-    // at the end (ATFreeGamesBonus.md §8, §11.5 item 5).
+    // at TAKE (FreeGames.md).
     private bool balanceHeld;
     private double heldBalance;
 
@@ -83,9 +78,8 @@ public class GameManager : MonoBehaviour
     // place a feature holds the display back.
     internal double DisplayBalance => balanceHeld ? heldBalance : playerData.balance;
 
-    // What the shared button does in its FeatureStart / FeatureTake modes, set by the feature that
-    // put it there and cleared on the press.
-    private System.Action pendingFeatureStart;
+    // What the shared button does in its FeatureTake mode, set by the feature that put it there and
+    // cleared on the press.
     private System.Action pendingFeatureTake;
 
     internal bool isInitialized;
@@ -147,17 +141,9 @@ public class GameManager : MonoBehaviour
         currentState = GameState.Idle;
 
         // The feature views start in the base game's look whatever the scene was saved with: base
-        // background, no top panel, no popups, no frames or orbs.
+        // background, no top panel (FreeGameView, AT's, kept for the background change), no screens.
         if (freeGameView != null) freeGameView.ResetToBaseGame();
         if (featurePopupView != null) featurePopupView.HideImmediate();
-        if (framesView != null)
-        {
-            framesView.Configure(gameConfig.reelCount);
-            // The end orbs play the jewel Spines, which SlotView owns (owner, 2026-11-19).
-            if (slotView != null) framesView.SetOrbSpines(slotView.BlueOrbSpine, slotView.PurpleOrbSpine, slotView.YellowOrbSpine);
-            framesView.ResetAll();
-        }
-        if (slotView != null) slotView.SetFreeGamesFiller(false);
 
         uiManager.OnGameInitialized();
     }
@@ -229,7 +215,6 @@ public class GameManager : MonoBehaviour
         UpdateBetAmount();
         uiManager.UpdateBetDisplay();
         if (meterView != null) meterView.ShowSectionValues(currentBetAmount);
-        if (slotView != null) slotView.OnBetChanged();
     }
 
     private void UpdateBetAmount()
@@ -731,14 +716,6 @@ public class GameManager : MonoBehaviour
 
     #region Feature Buttons
 
-    // Routed here by UIManager's FeatureStart mode. The feature that showed START set the callback.
-    internal void OnFeatureStartPressed()
-    {
-        var callback = pendingFeatureStart;
-        pendingFeatureStart = null;
-        callback?.Invoke();
-    }
-
     // Routed here by UIManager's FeatureTake mode. The feature that showed TAKE set the callback.
     internal void OnFeatureTakePressed()
     {
@@ -747,7 +724,7 @@ public class GameManager : MonoBehaviour
         callback?.Invoke();
     }
 
-    // A feature parks autoplay for its whole length: Start and Take are the player's to press. The
+    // A feature parks autoplay for its whole length: TAKE is the player's to press. The
     // trigger spin never reaches ProcessSpinResult's per-round decrement, so it is counted here.
     // StopAutoPlay clears the resume flag, so it is set after.
     private void SuspendAutoPlayForFeature()
