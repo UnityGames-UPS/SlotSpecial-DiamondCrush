@@ -208,7 +208,7 @@ TextureImporter:
         serializedVersion: 2
         x: 200
         y: 267
-        width: 100
+        width: 85
         height: 133
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
@@ -228,9 +228,9 @@ TextureImporter:
       name: 1-9 yellow refixArtboard 1400_3
       rect:
         serializedVersion: 2
-        x: 300
+        x: 285
         y: 267
-        width: 100
+        width: 115
         height: 133
       alignment: 0
       pivot: {x: 0.5, y: 0.5}
