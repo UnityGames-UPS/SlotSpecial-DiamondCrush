@@ -966,8 +966,12 @@ So the watermark shows **as the pink wild bursts**, and the pair is marked from 
 the owner's go-ahead on the defaults, unconfirmed by any reference**: the Shocking Wild's box at the
 start and the WILD tiles on its diagonals as it bursts; the Shattering Wild's box and the 10X tiles
 spreading with its burst; at the screen's end the icons go and the boxes stay; on the next screen
-Green and Blue stay to its end (they burst nothing themselves). Not built: the **"EXPLODE" tile** (no
-art); **a cell under two colours drawn striped** (one box shows, owner). In the data: the pair is in the screen's
+Green and Blue stay to its end (they burst nothing themselves). **The pair's label** — built
+2026-12-24 (owner): a tile over both wilds of the pair, a little below their centre
+(`pairLabelDrop`), filling in left to right over 1.5 s from the screen's start, fading with the
+numbers at its end; Pink shows **EXPLODE**, Blue **MULTIPLY** (`SlotItems/DCR/Wilds`), Green none yet
+(no art) — `GridView` › the looks' Pair Label, on the `GridBoard/PairLabels` layer over the board
+items. Not built: **a cell under two colours drawn striped** (one box shows, owner). In the data: the pair is in the screen's
 `WildPairs` (left / right wild, `watermark` "pink", its `area` — the Unstable's cell and the 8 around
 it); the boxes are the next screen's `ActiveWatermarks`; their gems are that screen's Pink pay step,
 which the server pays **after the groups and before any wild** (every screen in log 2). The other

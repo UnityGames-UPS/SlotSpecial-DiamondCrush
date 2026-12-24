@@ -34,7 +34,9 @@ using Spine.Unity;
 //     survivors first).
 //   - Watermarks sit on their own layer under the board, fixed to board positions: one tile per cell
 //     in the scene, a box and its icon. A pair's area shows as its area wild bursts, the icons go at
-//     the screen's end, the boxes stay for the next screen (region Watermarks).
+//     the screen's end, the boxes stay for the next screen (region Watermarks). A colour pair's label
+//     (Pink: EXPLODE, Blue: MULTIPLY) sits over its two wilds, on a layer over the board items, from
+//     the screen's start to its end.
 // The pay-phase order and effects, the fall data and the slam stop follow the Sweet Bonanza port this
 // replaces (GameExplanation.md §5).
 public class GridView : MonoBehaviour
@@ -79,6 +81,8 @@ public class GridView : MonoBehaviour
         public Color color = new Color(1f, 1f, 1f, 0.45f);
         [Tooltip("The tile with the colour's icon (Pink: the bomb, Green: WILD, Blue: 10X), the same canvas as the box. Shown over the box as the pair's wild bursts, gone with the numbers at the screen's end. None: no icon.")]
         public Sprite icon;
+        [Tooltip("The label over both wilds of a pair making this colour (Pink: EXPLODE, Blue: MULTIPLY), from the screen's start to its end. None: no label.")]
+        public Sprite pairLabel;
     }
 
     // One cell's watermark tile in the scene: the box, and the icon tile over it.
@@ -315,6 +319,14 @@ public class GridView : MonoBehaviour
     [SerializeField] private WatermarkTileColumn[] watermarkTiles;
     [Tooltip("A watermark's size against its cell's item. The tiles (Graphics/Watermarks) are drawn behind the gem and frame it: 1.34 makes them 130 on the 97 cells, a few px apart down the 121 rows (owner, 2026-12-24). Applied to the tiles as the init arrives.")]
     [SerializeField] private float watermarkScale = 1.34f;
+    [Tooltip("The pair label's Image, on a layer over the board items; copied when a screen has more pairs than labels. Its sprite comes from the pair's colour (Pair Label below).")]
+    [SerializeField] private Image pairLabelTemplate;
+    [Tooltip("A pair label's size against its two cells' span (from the left cell's edge to the right one's). The sprites are square with the pill in the middle.")]
+    [SerializeField] private float pairLabelScale = 1f;
+    [Tooltip("How far below the wilds' centre the pair label sits, in cell heights (0: centred on them).")]
+    [SerializeField] private float pairLabelDrop = 0.3f;
+    [Tooltip("How long the pair label takes to fill in, left to right, at the screen's start.")]
+    [SerializeField] private float pairLabelRevealDuration = 1.5f;
     [SerializeField] private WatermarkLook blueWatermark = new WatermarkLook { color = new Color(0.25f, 0.55f, 1f, 0.45f) };
     [SerializeField] private WatermarkLook pinkWatermark = new WatermarkLook { color = new Color(1f, 0.35f, 0.75f, 0.45f) };
     [SerializeField] private WatermarkLook greenWatermark = new WatermarkLook { color = new Color(0.35f, 1f, 0.45f, 0.45f) };
@@ -393,6 +405,9 @@ public class GridView : MonoBehaviour
     // The wild whose pattern gives each colour's area, by WatermarkColour (from the init's combos).
     private readonly WildKind[] watermarkAreaKinds = { WildKind.Shattering, WildKind.Unstable, WildKind.Shocking };
     private readonly List<WildPair> markingPairsScratch = new List<WildPair>(4);
+    // The pair labels: the template and its copies, the first pairLabelsShown of them on this screen.
+    private readonly List<Image> pairLabels = new List<Image>(4);
+    private int pairLabelsShown;
 
     private WaitForSeconds waitWinPulse;
     private WaitForSeconds waitWildWindUp;
@@ -2130,6 +2145,9 @@ public class GridView : MonoBehaviour
     //   - at the screen's end the icons fade with the numbers; the boxes stay through the fall, for
     //     the next screen;
     //   - on that screen the Pink boxes fade once their gems have burst; Blue and Green stay to its end.
+//   - a pair's label (its colour's pairLabel: Pink EXPLODE, Blue MULTIPLY, Green none yet) shows over
+//     both its wilds (a little below them) from the screen's start, filling in left to right, and
+//     fades with the numbers (owner, 2026-12-24).
     // One box per cell (owner, 2026-12-24): a cell under two colours shows one, a new mark over the
     // cell's old one, and of two at once Green over Pink over Blue. The tiles are in the scene, one per
     // cell (watermarkTiles); their size and place follow the board as the init arrives.
@@ -2137,6 +2155,7 @@ public class GridView : MonoBehaviour
     {
         watermarkBoxes = null;
         watermarkIcons = null;
+        PreparePairLabels();
         if (watermarkTiles == null || watermarkTiles.Length == 0)
         {
             if (watermarkLayer != null) Debug.LogError("[GridView] No watermark tiles are wired (GridView › Watermark Tiles): the watermarks won't show.");
@@ -2205,6 +2224,7 @@ public class GridView : MonoBehaviour
         Array.Clear(newMarks, 0, newMarks.Length);
         Array.Clear(newMarkIcons, 0, newMarkIcons.Length);
         RefreshWatermarks(instant ? 0f : watermarkFadeDuration, instant ? 0f : watermarkFadeDuration);
+        HidePairLabels(instant ? 0f : watermarkFadeDuration);
     }
 
     // The screen's start: its watermarks, and a box behind each pair's area wild.
@@ -2225,17 +2245,97 @@ public class GridView : MonoBehaviour
 
         float fade = instant ? 0f : watermarkFadeDuration;
         RefreshWatermarks(fade, fade);
+        ShowPairLabels(step, instant);
     }
 
     // The screen's end: the boxes for the next screen (the server's merged areas) stay or come on, the
-    // rest go; the icons fade with the numbers.
+    // rest go; the icons and the pair labels fade with the numbers.
     private void EndScreenWatermarks(List<WatermarkCell> next, bool instant)
     {
         if (watermarkBoxes == null) return;
         SetMarks(activeMarks, next);
         Array.Clear(newMarks, 0, newMarks.Length);
         Array.Clear(newMarkIcons, 0, newMarkIcons.Length);
-        RefreshWatermarks(instant ? 0f : watermarkFadeDuration, instant ? 0f : (isQuickSpinMode ? cellNumberFadeQuick : cellNumberFade));
+        float iconFade = instant ? 0f : (isQuickSpinMode ? cellNumberFadeQuick : cellNumberFade);
+        RefreshWatermarks(instant ? 0f : watermarkFadeDuration, iconFade);
+        HidePairLabels(iconFade);
+    }
+
+    // The template is the first label; its copies join as a screen needs them.
+    private void PreparePairLabels()
+    {
+        pairLabelsShown = 0;
+        if (pairLabelTemplate == null)
+        {
+            if (watermarkLayer != null) Debug.LogError("[GridView] No pair label is wired (GridView › Pair Label Template): the pairs' EXPLODE / MULTIPLY labels won't show.");
+            return;
+        }
+        if (pairLabels.Count == 0) pairLabels.Add(pairLabelTemplate);
+        for (int i = 0; i < pairLabels.Count; i++) HideTileImage(pairLabels[i]);
+    }
+
+    // A label over both wilds of each of this screen's colour pairs whose colour has one (the
+    // reference's Pink pair: EXPLODE, from the screen's start).
+    private void ShowPairLabels(TumbleStep step, bool instant)
+    {
+        HidePairLabels(0f);
+        if (pairLabelTemplate == null) return;
+        RectTransform layer = (RectTransform)pairLabelTemplate.rectTransform.parent;
+
+        for (int i = 0; i < step.WildPairs.Count; i++)
+        {
+            WildPair pair = step.WildPairs[i];
+            if (pair.MakesPersisting || !pair.Watermark.HasValue || pair.Left == null || pair.Right == null) continue;
+            if (!InBoard(pair.Left.Position) || !InBoard(pair.Right.Position)) continue;
+            Sprite sprite = LookFor((int)pair.Watermark.Value).pairLabel;
+            if (sprite == null) continue;
+
+            if (pairLabelsShown == pairLabels.Count) pairLabels.Add(Instantiate(pairLabelTemplate, layer));
+            Image label = pairLabels[pairLabelsShown++];
+
+            GridPosition left = pair.Left.Position;
+            GridPosition right = pair.Right.Position;
+            Vector3 leftWorld = HomeWorld(left.Column, left.Row);
+            Vector3 rightWorld = HomeWorld(right.Column, right.Row);
+            // The span from the left cell's outer edge to the right one's, in the label layer's units.
+            RectTransform cell = boardColumns[left.Column].cells[left.Row].rectTransform;
+            float cellWidth = cell.rect.width * cell.lossyScale.x / Mathf.Max(0.0001f, layer.lossyScale.x);
+            float span = Mathf.Abs(layer.InverseTransformPoint(rightWorld).x - layer.InverseTransformPoint(leftWorld).x) + cellWidth;
+
+            float cellHeight = cell.rect.height * cell.lossyScale.y / Mathf.Max(0.0001f, layer.lossyScale.y);
+
+            RectTransform rt = label.rectTransform;
+            rt.sizeDelta = Vector2.one * span * Mathf.Max(0.01f, pairLabelScale);
+            rt.position = (leftWorld + rightWorld) * 0.5f;
+            rt.anchoredPosition += Vector2.down * (cellHeight * pairLabelDrop);
+            label.sprite = sprite;
+            label.raycastTarget = false;
+            label.enabled = true;
+            label.DOKill();
+            label.color = Color.white;
+            // Revealed left to right (owner, 2026-12-24); a slam stop shows it whole.
+            label.type = Image.Type.Filled;
+            label.fillMethod = Image.FillMethod.Horizontal;
+            label.fillOrigin = (int)Image.OriginHorizontal.Left;
+            label.fillAmount = instant ? 1f : 0f;
+            if (!instant) label.DOFillAmount(1f, pairLabelRevealDuration).SetEase(Ease.Linear);
+        }
+    }
+
+    private void HidePairLabels(float fade)
+    {
+        for (int i = 0; i < pairLabelsShown; i++)
+        {
+            Image label = pairLabels[i];
+            label.DOKill();
+            if (fade <= 0f || !label.enabled)
+            {
+                label.enabled = false;
+                continue;
+            }
+            label.DOFade(0f, fade).OnComplete(() => label.enabled = false);
+        }
+        pairLabelsShown = 0;
     }
 
     // One colour of this screen's watermarks goes (the Pink, once its gems have burst).

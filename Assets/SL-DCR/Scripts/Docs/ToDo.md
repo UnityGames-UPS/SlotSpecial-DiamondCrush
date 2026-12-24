@@ -121,7 +121,7 @@ What the owner described (2026-12-19), in `GameExplanation.md` §5, "How a scree
 the groups glowing one at a time and bursting together, the wilds shaking and bursting one after
 another with their patterns, the phase totals, the burst numbers, the watermarks' tiles, and the
 Persisting and Shocking Wilds' explosions (with the lightning), and the wild pairs' watermarks
-(2026-12-24; Green and Blue unconfirmed). Not built: the "EXPLODE" tile (no art).
+(2026-12-24; Green and Blue unconfirmed), and the pairs' labels (EXPLODE / MULTIPLY, 2026-12-24).
 
 - [ ] **The sequence** — the groups glowing one at a time and bursting together, and **the wilds
       shaking, then bursting one after another** with their patterns, are **built** (2026-12-22,
@@ -135,9 +135,10 @@ Persisting and Shocking Wilds' explosions (with the lightning), and the wild pai
 - [x] **A wild pair and its watermark** — built 2026-12-24 (Done, below), in the scene; the check is in
       Next up.
 - [ ] **The pairs' animations and locks** (owner, 2026-12-24: "the pairs need their animations/locks on
-      them") — the "EXPLODE" tile over both wilds of a pair at the screen's start (the Pink pair in the
-      reference) and whatever marks the pair as locked. **(art)** none yet; when it comes, it is a small
-      addition (an image or animation per pair over the two wilds). For Green and Blue pairs too?
+      them") — **the label is built** (2026-12-24): over both wilds of a pair from the screen's start
+      to its end, Pink EXPLODE, Blue MULTIPLY (`GridView` › the looks' Pair Label, `GridBoard/PairLabels`).
+      Still open: **(art)** the Green pair's label (none shows), whatever marks the pair as locked, and
+      checking the label's size in play (`GridView.pairLabelScale`).
 - [ ] **The Shattering Wild's explosion: a star** (owner, 2026-12-24) — the wild that destroys its row
       and column shows a star; **(art)** its animation is still to come. It goes in
       `wildExplosionFrames` [1] like the Persisting and Shocking Wilds'.
@@ -165,7 +166,7 @@ Persisting and Shocking Wilds' explosions (with the lightning), and the wild pai
       number shows through the cracks. The 10X's break fills its whole frame — check it.
 - [ ] **The code glow's colours** — now only for symbols without gem frames (the wilds in a group):
       `GridView.symbolGlowColors`. The halo is in the gems' frames; the code glow has none.
-- [ ] **(art)** the burst (`glassEffectFrames`) and the "EXPLODE" tile. The boxes are in
+- [ ] **(art)** the burst (`glassEffectFrames`) and the Green pair's label (EXPLODE and MULTIPLY are in). The boxes are in
       `Graphics/Watermarks` and the 10X, bomb and WILD tiles in `SlotItems/DCR/Wilds` — final, or
       placeholders?
 
