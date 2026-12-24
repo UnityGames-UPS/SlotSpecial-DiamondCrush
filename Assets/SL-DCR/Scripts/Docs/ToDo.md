@@ -30,13 +30,14 @@ works), `FreeGames.md` (the free games), this file (what is open).
 - [ ] **(owner, import) The Shocking Wild's and the lightning's frames' size** — the lightning's 16
       at 1424×1100 draw about 1,000 px wide: Max Size **1024** is enough. The Shocking Wild's 84 at
       500×500 draw at about 120 px: Max Size **256**.
-- [ ] **(owner, scene) The watermarks' art is not in the saved scene** — GridView's Blue / Pink / Green
-      looks (`blueWatermark`, `pinkWatermark`, `greenWatermark`) still have no sprite and the old
-      see-through tints (alpha 0.45). Put the tiles in `Graphics/Watermarks` on them (Pink = the purple
-      tile, Green = the cyan one), white and opaque, and save the scene. Then check them in play: the size
-      (`GridView.watermarkScale`, 1.34 — 130 on the 97 cells) and that the gem sits in the tile's
-      window. The watermark images are made once, when the init arrives, so a change to the scale
-      shows on the next play.
+- [ ] **(owner) Check the wild pairs' watermarks in play** (built 2026-12-24, Done; the 36 tiles and
+      the art are in the scene) — a pair's area
+      wild gets its colour's box at the screen's start; as it bursts, its area gets the box with the
+      icon (Blue spreading with the Shattering's burst); at the screen's end the icons fade with the
+      numbers and the boxes stay through the fall; on the next screen the Pink boxes fade after their
+      gems burst, Blue and Green at the screen's end. Also the size (`watermarkScale`, 1.34 — 130 on
+      the 97 cells; applied as the init arrives) and the gem sitting in the tile's window. **Green and
+      Blue are built like the Pink, which is the only one seen** — say if they should differ.
 - [ ] **(owner) Check the Persisting Wild's explosion in play** — `GridView.wildExplosionFrames` [3]
       holds `SlotIcons/Wilds/Persisting wild` (74 frames; blast from 53; whole again at 61, at 0.62 of
       its size; drawn at 2× the cell's image, measured). Play until a Persisting Wild goes off: the charge
@@ -121,8 +122,8 @@ is kept for reuse but is on no object.
 What the owner described (2026-12-19), in `GameExplanation.md` §5, "How a screen should look". Built:
 the groups glowing one at a time and bursting together, the wilds shaking and bursting one after
 another with their patterns, the phase totals, the burst numbers, the watermarks' tiles, and the
-Persisting and Shocking Wilds' explosions (with the lightning). Still to build: the wild pairs'
-watermarks.
+Persisting and Shocking Wilds' explosions (with the lightning), and the wild pairs' watermarks
+(2026-12-24; Green and Blue unconfirmed). Not built: the "EXPLODE" tile (no art).
 
 - [ ] **The sequence** — the groups glowing one at a time and bursting together, and **the wilds
       shaking, then bursting one after another** with their patterns, are **built** (2026-12-22,
@@ -133,20 +134,18 @@ watermarks.
       over 0.5 s, 0.3 s hold, shrink to 0.6× over 0.3 s). Its font is built at runtime from the TTF;
       check it shows in WebGL. Liberation Sans Bold (free) would be closer to the video's digits than
       Roboto Bold if you add the TTF.
-- [ ] **A wild pair and its watermark** (the Pink pair, seen in the reference video): at the screen's
-      start an **"EXPLODE" tile over both wilds** and a pink box behind the pink one; **as the pink
-      wild bursts**, a pink box with a bomb on each cell of its area; at the screen's end the bombs
-      fade with the numbers, the boxes stay through the fall; on the next screen their gems burst,
-      then the boxes fade. **Plan given 2026-12-24** (the boxes from `Graphics/Watermarks`, the icons
-      from `Wilds`: bomb, 10X, WILD); **(owner) to answer:** the tiles as scene objects (a box and an
-      icon per cell) or made at runtime like today's watermark images; whether the Pink boxes fade
-      right after their gems burst; whether the "EXPLODE" tile's art is coming.
+- [x] **A wild pair and its watermark** — built 2026-12-24 (Done, below), in the scene; the check is in
+      Next up.
+- [ ] **The "EXPLODE" tile over both wilds of a pair** at the screen's start (the Pink pair in the
+      reference) — **(art)** none yet; when it comes, it is a small addition (an image per pair over
+      the two wilds). For Green and Blue pairs too?
 - [ ] **(owner) decide:** the Pink watermark's bursts; the Persisting Wild's
-      burst (it has the Unstable pattern — the pink look?) and two like wilds turning into it. Not seen yet: the **Green and Blue pairs**' tiles and marks (by the rules page's
-      tiles, "WILD" and "10X"). (Answered by `WinSequence.mp4`, 2026-12-22: the total holds ~0.9 s;
+      burst (it has the Unstable pattern — the pink look?) and two like wilds turning into it; on the
+      screen after a pair, whether a Blue cell's number shows ×10 and a Green cell glows with its
+      group (neither does now). The **Green and Blue pairs** are built like the Pink (not seen). (Answered by `WinSequence.mp4`, 2026-12-22: the total holds ~0.9 s;
       each wild shows its own total; the numbers are each gem's own win — `GameExplanation.md` §5.)
-- [ ] **A cell under two watermarks is drawn striped in both colours** (the rules page); today the
-      later colour's tile hides the other (Green over Pink over Blue). **Owner, 2026-12-24: leave it
+- [ ] **A cell under two watermarks is drawn striped in both colours** (the rules page); today one
+      box shows: a new mark over the cell's old one, of two at once Green over Pink over Blue. **Owner, 2026-12-24: leave it
       for now.**
 - [x] **(prefab) The glow's mask** — done 2026-12-23 (a disabled `Mask` on `SymbolImage` and a white
       child "GlowWhite", switched off, both wired); since replaced by `GlowShape` (below).
@@ -165,8 +164,8 @@ watermarks.
 - [ ] **The code glow's colours** — now only for symbols without gem frames (the wilds in a group):
       `GridView.symbolGlowColors`. The halo is in the gems' frames; the code glow has none.
 - [ ] **(art)** the burst (`glassEffectFrames`) and the "EXPLODE" tile. The boxes are in
-      `Graphics/Watermarks` and the bomb, 10X and WILD icons in `Wilds` — final, or placeholders?
-- [ ] **The code** (`GridView` / `CellView`), once the above are answered.
+      `Graphics/Watermarks` and the 10X, bomb and WILD tiles in `SlotItems/DCR/Wilds` — final, or
+      placeholders?
 
 ## The free games
 
@@ -276,10 +275,20 @@ Both sit in `SocketIOManager` (protected). Left as they are; not part of making 
       `lightningTail`, `lightningReach`); the per-cell lightning removed. The bolts are in the scene
       (`Lightning Layer`, four bolts, off); the explosion frames from `SlotIcons/Wilds`, drawn at the
       canvases' ratio.
+- [x] **2026-12-24 — The wild pairs' watermarks** (owner: "go ahead with your defaults, tiles in the
+      scene"; the Pink pair from the reference, Green and Blue the same way). `GridView`'s region
+      "Watermarks": one tile per cell in the scene (`watermarkTiles`: a box and its icon tile), the
+      looks' new `icon`; the area wild's box at the screen's start (`ShowScreenWatermarks`), the area's
+      tiles with icons as it bursts (`MarkPairAreas`, spreading with the Shattering's burst; also for a
+      wild that destroyed nothing), the Pink boxes fading after the Pink step (`ClearActiveWatermark`),
+      the icons fading with the numbers and the boxes staying for the next screen
+      (`EndScreenWatermarks`). Whose area each colour takes: the init's combos. The runtime-made
+      watermark images are gone. In the scene: 36 tiles under `Watermarks` (`Watermark c,r` + `Icon`,
+      130 × 130, off), wired by column, top row first; the looks' boxes, icons and white colour.
 - [x] **2026-12-24 — The watermarks' art** (owner: "the Watermarks folder has the watermarks").
       `GridView.watermarkScale` (1.34: the tiles frame the gem, 130 on the 97 cells); the tiles from
       `Graphics/Watermarks` on GridView's looks (Blue, Pink = purple, Green = cyan; white, opaque) —
-      not yet saved in the scene (Next up).
+      in the scene.
 - [x] **2026-12-24 — The Persisting Wild's explosion** (owner: the bigger canvas "needs the extra size
       on top and all around it to show the explosion"; "cut back to the wild when it stays").
       `GridView.wildExplosionFrames` by wild kind (frames, blast start, stay frame, return scale,

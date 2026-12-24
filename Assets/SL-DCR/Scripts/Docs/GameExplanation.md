@@ -840,7 +840,7 @@ end.
 `Managers/GridView.cs` and `Managers/CellView.cs`, driven by `GameManager` (§4). First ported from
 Sweet Bonanza (2026-12-09); reworked the next day to the owner's layout — **a fixed set of items
 placed in the scene and wired by hand, with a separate animation layer**, as Aladdin's Treasure is
-built. Nothing is created at runtime but the watermark images. **The scene's board was built and
+built. Nothing is created at runtime. **The scene's board was built and
 wired on 2026-12-15**, placed from the owner's mock (`ToDo.md`, "The base game").
 
 **The pieces:**
@@ -855,12 +855,17 @@ wired on 2026-12-15**, placed from the owner's mock (`ToDo.md`, "The base game")
   underneath hidden. A slot is placed over its cell when it shows. Win animation: **Spine first**
   (`symbolSpines`, an optional `Spine` child on the slot), **then frames** (`symbolWinFrames`),
   **then the still sprite** — both paths kept (owner), though Diamond Crush plans no Spine.
-- **The watermark layer** under the board: one image per cell and colour, made at runtime. Each
-  colour's look (`blueWatermark` / `pinkWatermark` / `greenWatermark`: a sprite and a colour) is the
-  tile in `Graphics/Watermarks` (Blue the blue one, **Pink the purple one** — the rules page's
-  "PURPLE WATERMARK" — Green the cyan one), plain white and opaque. The tiles are drawn **`watermarkScale` (1.34)** times the cell's item — 130 on
-  the 97 cells — behind the gem, framing it (2026-12-24). A cell under two colours shows the later
-  one (Green over Pink over Blue; owner, 2026-12-24: fine for now).
+- **The watermark layer** under the board: **one tile per cell in the scene** (`watermarkTiles`, by
+  column, top row first): a box (`Watermark c,r`) and its child `Icon`, both off until used. Each
+  colour's look (`blueWatermark` / `pinkWatermark` / `greenWatermark`: a box sprite, a colour and an
+  icon tile) is the box in `Graphics/Watermarks` (Blue the blue one, **Pink the purple one** — the
+  rules page's "PURPLE WATERMARK" — Green the cyan one) and the icon tile in `SlotItems/DCR/Wilds`
+  (Blue `10xArtboard`, Pink `bombArtboard`, Green `wild Artboard`: the box with its icon, on the same
+  canvas, so fading the icon tile leaves the box), plain white and opaque. The tiles are sized
+  **`watermarkScale` (1.34)** times the cell's item as the init arrives — 130 on the 97 cells — behind
+  the gem, framing it. **One box per cell** (owner, 2026-12-24): a new mark shows over the cell's old
+  one; of two colours at once, Green over Pink over Blue. How they come and go: "How a screen should
+  look", the wild pairs.
 - **The size comes from the init.** `Configure` checks the wiring against it — 6 columns, each with
   6 visible items, a buffer of at least 6 and 6 slots, the items under one parent, the cells top
   first — and if anything is off it logs every problem in one error and **no board plays**.
@@ -877,18 +882,23 @@ before the result: the columns land at once when it comes; while landing: at onc
 
 **A screen (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) — as the code plays it today; the owner's
 target look differs (next section):**
-1. the screen's **active watermarks** show (they came on at the end of the screen before);
+1. the screen's **active watermarks** show (they came on at the end of the screen before), and each
+   pair's **area wild** gets its colour's box (the wild pairs, next section);
 2. **each pay phase in turn**, on the slots: the groups (every group cell, wilds included), the Pink
    watermark, each explosion (its wild and cells) pulse, the phase's win over its middle cell, the
    server's ×10 / ×100 on the cells that pay it (`DestroyedCell.Multiplier`), an explosion's wild's
    **blast** (`wildBlastFrames`, optional; or its kind's explosion frames, `wildExplosionFrames`,
    below); the cells that stay go back to the board; the phase's
    cells **burst** and their items go back to the column's buffer; `onPhaseDestroyed` is told (the
-   meter, §"MeterView");
-3. **explosions that destroyed nothing** (no pay phase): the wild pulses and blasts;
+   meter, §"MeterView"); a pair's area wild, as it bursts, puts its colour's tile with the icon on
+   each cell of the area (spreading with the Shattering's burst); after the Pink step's burst the
+   Pink boxes fade;
+3. **explosions that destroyed nothing** (no pay phase): the wild pulses and blasts (an area wild
+   among them puts its tiles down all the same);
 4. the same-type pairs' wilds **turn into the Persisting Wild** in place (`persistingTransformDuration`);
-5. the watermarks swap: this screen's go, **the ones its pairs made come on** (`NewWatermarks`) and
-   stay through the fall — whatever lands on those cells gets them;
+5. the watermarks swap: this screen's go, **the boxes its pairs made stay** (`NewWatermarks`, the
+   server's merged areas) through the fall — whatever lands on those cells gets them — and **their
+   icons fade with the numbers**;
 6. **the fall and refill**: the survivors fall to their new rows (`FallingSymbols`) and the refill
    comes in from buffer items stacked straight above the column (`NewSpawns`), with a gravity ease
    and a small squash. **`fallStyle`** (owner to choose): **Together** — one block per column, the
@@ -915,7 +925,7 @@ turns) still hold: the screen's order is unchanged.
 
 **Wiring (owner, rules 1 and 3)** — the scene items in `ToDo.md` ("The base game", "Scene (owner)").
 
-### How a screen should look — the owner's description (2026-12-19; steps 1–2 and 4–5 built 2026-12-22)
+### How a screen should look — the owner's description (2026-12-19; the sequence built 2026-12-22, the wild pairs 2026-12-24)
 
 **The sequence, on every screen that destroys something:**
 1. **The groups glow, one group at a time.** In the reference video a group's gems swell and
@@ -951,8 +961,13 @@ turns) still hold: the screen's order is unchanged.
 5. **On the next screen, the gems in the pink boxes burst too; then their numbers and the boxes fade
    away.**
 
-So the watermark shows **as the pink wild bursts**, not after the screen's pay steps as the code does
-today, and the pair is marked from the screen's start. In the data: the pair is in the screen's
+So the watermark shows **as the pink wild bursts**, and the pair is marked from the screen's start.
+**Built 2026-12-24** (the region "Watermarks" in `GridView`), with **Green and Blue the same way —
+the owner's go-ahead on the defaults, unconfirmed by any reference**: the Shocking Wild's box at the
+start and the WILD tiles on its diagonals as it bursts; the Shattering Wild's box and the 10X tiles
+spreading with its burst; at the screen's end the icons go and the boxes stay; on the next screen
+Green and Blue stay to its end (they burst nothing themselves). Not built: the **"EXPLODE" tile** (no
+art); **a cell under two colours drawn striped** (one box shows, owner). In the data: the pair is in the screen's
 `WildPairs` (left / right wild, `watermark` "pink", its `area` — the Unstable's cell and the 8 around
 it); the boxes are the next screen's `ActiveWatermarks`; their gems are that screen's Pink pay step,
 which the server pays **after the groups and before any wild** (every screen in log 2). The other
@@ -1140,7 +1155,9 @@ shrinks); each wild's burst shows its own total; the "numbers" are each gem's ow
 **Open (owner):** how the Pink watermark's destructions look (its own pay step,
 between the groups and the wilds — the server's order on every screen, and the rules page: "after
 Matching Groups have been destroyed" — now seen, above; what the "numbers" are: each burst gem's
-value on its cell, or totals); the Green and Blue pairs' tiles and marks (not seen); the Persisting Wild's burst (it has the Unstable pattern —
+value on its cell, or totals); the Green and Blue pairs' tiles and marks (not seen: built like the
+Pink's, above); whether a Blue cell's number should show ×10, or a Green cell glow with its group,
+on the next screen; the Persisting Wild's burst (it has the Unstable pattern —
 the pink look?). **Art:** the gems' glow and break are their frames (above), the
 glass burst (`glassEffectFrames`) only a fallback.
 
@@ -1572,8 +1589,9 @@ Names from older games that the code still uses. Rename them as the code around 
 **What was reworked** (2026-12-09 / 10): the wire models (§3); the board — `SlotView`'s reels gave way
 to `GridView` / `CellView` (§5); the spin logic (§4); the meter, which the base never had (§5). **Since
 then:** the screen's look (§5, "How a screen should look"), the free games (2026-12-24,
-`FreeGames.md`) and the removal of AT's code (2026-12-24; `SlotView` kept). **Still to do:** the wild
-pairs' watermarks and the info page's leftovers (`ToDo.md`).
+`FreeGames.md`) and the removal of AT's code (2026-12-24; `SlotView` kept). The wild pairs'
+watermarks followed (2026-12-24, Green and Blue unconfirmed). **Still to do:** the info page's
+leftovers and what `ToDo.md` lists.
 
 **Where the board came from.** It was ported from the owner's cascading game *Sweet Bonanza*
 (`SlotBase-SweetBonanza`, a separate project: its `GridView` / `CellView`, pooled cells on a grid with

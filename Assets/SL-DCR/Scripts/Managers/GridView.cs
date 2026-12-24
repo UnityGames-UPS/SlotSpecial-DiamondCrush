@@ -11,7 +11,7 @@ using Spine.Unity;
 // The board (owner's layout, 2026-12-10): a fixed set of plain Images placed in the scene and wired by
 // hand — per column, its visible items (one per row) and a buffer — with every symbol animation on a
 // separate animation layer of CellView slots, one per cell, as AT's reels had. Nothing is
-// created at runtime but the watermark layer's images.
+// created at runtime.
 //
 //   - The size comes from the init (Configure); the wiring must match it, or no board plays.
 //   - Rows are numbered as the server numbers them, row 0 at the TOP. Each cell's place is where the
@@ -33,7 +33,9 @@ using Spine.Unity;
 //     buffer; the same-type pairs' wilds turn into the Persisting Wild; the watermarks swap; then the
 //     survivors fall and the refill comes in from the buffer above (fallStyle: together, or the
 //     survivors first).
-//   - Watermarks sit on their own layer under the board, fixed to board positions.
+//   - Watermarks sit on their own layer under the board, fixed to board positions: one tile per cell
+//     in the scene, a box and its icon. A pair's area shows as its area wild bursts, the icons go at
+//     the screen's end, the boxes stay for the next screen (region Watermarks).
 // The pay-phase order and effects, the fall data and the slam stop follow the Sweet Bonanza port this
 // replaces (GameExplanation.md §5).
 public class GridView : MonoBehaviour
@@ -68,12 +70,31 @@ public class GridView : MonoBehaviour
         public float speed = 1f;
     }
 
-    // How one watermark colour looks on a cell: a sprite (none: a plain rectangle) in a colour.
+    // How one watermark colour looks on a cell: its box (none: a plain rectangle) in a colour, and the
+    // icon tile drawn over the box while the pair's area is new (the box with the bomb / WILD / 10X on
+    // it, on the box's canvas: fading it leaves the box).
     [Serializable]
     public class WatermarkLook
     {
         public Sprite sprite;
         public Color color = new Color(1f, 1f, 1f, 0.45f);
+        [Tooltip("The tile with the colour's icon (Pink: the bomb, Green: WILD, Blue: 10X), the same canvas as the box. Shown over the box as the pair's wild bursts, gone with the numbers at the screen's end. None: no icon.")]
+        public Sprite icon;
+    }
+
+    // One cell's watermark tile in the scene: the box, and the icon tile over it.
+    [Serializable]
+    public class WatermarkTile
+    {
+        public Image box;
+        public Image icon;
+    }
+
+    // One column of watermark tiles, top row first.
+    [Serializable]
+    public class WatermarkTileColumn
+    {
+        public List<WatermarkTile> tiles = new List<WatermarkTile>();
     }
 
     // One column of the board.
@@ -285,9 +306,11 @@ public class GridView : MonoBehaviour
     [SerializeField] private float wildStayReturnDuration = 0.12f;
 
     [Header("Watermarks")]
-    [Tooltip("The layer the watermarks are drawn on, under the board items. Its images are made at runtime, one per cell and colour.")]
+    [Tooltip("The layer the watermark tiles sit on, under the board items.")]
     [SerializeField] private RectTransform watermarkLayer;
-    [Tooltip("A watermark's size against its cell's item. The tiles (Graphics/Watermarks) are drawn behind the gem and frame it: 1.34 makes them 130 on the 97 cells, a few px apart down the 121 rows (owner, 2026-12-24).")]
+    [Tooltip("The watermark tiles in the scene, one per cell (a box and its icon tile), by column, top row first.")]
+    [SerializeField] private WatermarkTileColumn[] watermarkTiles;
+    [Tooltip("A watermark's size against its cell's item. The tiles (Graphics/Watermarks) are drawn behind the gem and frame it: 1.34 makes them 130 on the 97 cells, a few px apart down the 121 rows (owner, 2026-12-24). Applied to the tiles as the init arrives.")]
     [SerializeField] private float watermarkScale = 1.34f;
     [SerializeField] private WatermarkLook blueWatermark = new WatermarkLook { color = new Color(0.25f, 0.55f, 1f, 0.45f) };
     [SerializeField] private WatermarkLook pinkWatermark = new WatermarkLook { color = new Color(1f, 0.35f, 0.75f, 0.45f) };
@@ -353,12 +376,20 @@ public class GridView : MonoBehaviour
     private int[] spawnCountPerColumn;
     private bool loggedBoardMismatch;
 
-    // The watermark layer's images and what each shows, [col, row, (int)WatermarkColour].
+    // The watermarks, [col, row]: the colours on the cell this screen (active) and the ones this
+    // screen's pairs are making (new), one bit per WatermarkColour; whether the new mark shows its
+    // icon; and what each tile shows (a colour, -1: nothing). Null: no tiles (watermarks not drawn).
     private const int WatermarkColourCount = 3;
-    private Image[,,] watermarkImages;
-    private bool[,,] watermarkShown;
-    private bool[,,] watermarkTarget;
-    private readonly List<GameObject> watermarkObjects = new List<GameObject>(108);
+    private Image[,] watermarkBoxes;
+    private Image[,] watermarkIcons;
+    private int[,] activeMarks;
+    private int[,] newMarks;
+    private bool[,] newMarkIcons;
+    private int[,] boxShown;
+    private int[,] iconShown;
+    // The wild whose pattern gives each colour's area, by WatermarkColour (from the init's combos).
+    private readonly WildKind[] watermarkAreaKinds = { WildKind.Shattering, WildKind.Unstable, WildKind.Shocking };
+    private readonly List<WildPair> markingPairsScratch = new List<WildPair>(4);
 
     private WaitForSeconds waitWinPulse;
     private WaitForSeconds waitWildWindUp;
@@ -496,6 +527,18 @@ public class GridView : MonoBehaviour
         persistingSymbolId = config.GetWild(WildKind.Persisting)?.symbolId ?? -1;
         bonusSymbolId = config.bonusSymbolId;
 
+        // Whose area each watermark takes (the init's combos; by default the rules page's: Pink from
+        // the Unstable, Green from the Shocking, Blue from the Shattering)
+        if (config.wildPairCombos != null)
+        {
+            for (int i = 0; i < config.wildPairCombos.Count; i++)
+            {
+                WildPairCombo combo = config.wildPairCombos[i];
+                int colour = (int)combo.watermark;
+                if (colour >= 0 && colour < WatermarkColourCount) watermarkAreaKinds[colour] = combo.areaFrom;
+            }
+        }
+
         // The spin's filler: the symbols an opening board may hold — no wilds, no Bonus.
         fillerSymbols.Clear();
         if (config.symbols != null)
@@ -548,7 +591,7 @@ public class GridView : MonoBehaviour
 
         StyleCellNumbers();
         isConfigured = true;
-        BuildWatermarkLayer();
+        PrepareWatermarkTiles();
         HideLightning();
     }
 
@@ -613,7 +656,7 @@ public class GridView : MonoBehaviour
         StopSpinLoop();
         KillBoardTweens();
         HideAllSlots();
-        ApplyWatermarks(null, instant: true);
+        ClearWatermarks(instant: true);
 
         for (int c = 0; c < columns; c++)
         {
@@ -697,7 +740,7 @@ public class GridView : MonoBehaviour
         StopSpinLoop();
         CompleteBoardTweens();
         HideAllSlots();
-        ApplyWatermarks(null, instant: false);
+        ClearWatermarks(instant: false);
         landingMatrix = null;
         isLanded = false;
 
@@ -958,14 +1001,15 @@ public class GridView : MonoBehaviour
     {
         if (!isConfigured || step == null) yield break;
 
-        // This screen's watermarks, made by the screen before (on since its end: the same cells).
-        ApplyWatermarks(step.ActiveWatermarks, instant: isSlamStopRequested);
+        // This screen's watermarks, made by the screen before (on since its end: the same cells), and
+        // a box behind each pair's area wild (the reference's Pink pair: from the screen's start)
+        ShowScreenWatermarks(step, instant: isSlamStopRequested);
 
         bool hasFall = step.FallingSymbols.Count > 0 || step.NewSpawns.Count > 0;
         if (step.PayPhases.Count == 0 && step.TransformedToPersisting.Count == 0 && step.Explosions.Count == 0 && !hasFall)
         {
             // Nothing happens on this screen: its watermarks have had their screen.
-            ApplyWatermarks(step.NewWatermarks, instant: isSlamStopRequested);
+            EndScreenWatermarks(step.NewWatermarks, instant: isSlamStopRequested);
             yield break;
         }
 
@@ -977,7 +1021,7 @@ public class GridView : MonoBehaviour
             if (phase.Kind == PayPhaseKind.Explosion && phase.Wild != null)
             {
                 // A wild's turn: it and its pattern burst (its own steps 1-3)
-                yield return BurstWild(phase, onPhaseDestroyed);
+                yield return BurstWild(step, phase, onPhaseDestroyed);
                 continue;
             }
 
@@ -1024,6 +1068,9 @@ public class GridView : MonoBehaviour
             if (phase.Kind == PayPhaseKind.Groups) ShakeWaitingWilds(step, p);
 
             yield return WaitForPhaseEnd();
+
+            // The Pink boxes have done their work: they fade once their gems have burst (the reference)
+            if (phase.Kind == PayPhaseKind.Watermark) ClearActiveWatermark(WatermarkColour.Pink, instant: isSlamStopRequested);
         }
 
         // 4. Explosions that destroyed nothing (no pay phase): the wild pulses and blasts all the same
@@ -1036,6 +1083,9 @@ public class GridView : MonoBehaviour
             PulseSlot(explosion.Wild.Position, 0);
             PlayWildBlast(explosion.Wild);
             phaseCellsScratch.Add(explosion.Wild.Position);
+            // A pair's area wild with nothing to destroy still leaves its watermark
+            FindPairsMarkedBy(step, explosion.Wild.Position);
+            MarkPairAreas(explosion.Wild.Position, int.MaxValue);
         }
         if (phaseCellsScratch.Count > 0)
         {
@@ -1060,9 +1110,9 @@ public class GridView : MonoBehaviour
             for (int i = 0; i < step.TransformedToPersisting.Count; i++) HideSlot(step.TransformedToPersisting[i], restoreItem: true);
         }
 
-        // 6. This screen's watermarks go; the ones its pairs made come on, for the next screen —
-        // whatever falls onto those cells gets them.
-        ApplyWatermarks(step.NewWatermarks, instant: isSlamStopRequested);
+        // 6. This screen's watermarks go; the boxes its pairs made stay, for the next screen —
+        // whatever falls onto those cells gets them — their icons fading with the numbers.
+        EndScreenWatermarks(step.NewWatermarks, instant: isSlamStopRequested);
 
         // The burst cells' numbers fade before anything falls through them
         yield return FadeCellNumbers();
@@ -1145,13 +1195,16 @@ public class GridView : MonoBehaviour
     //   diagonals (Shocking): a bolt along every diagonal from the wild to the board's edge, all at
     //   once (the references), the cells it will break turning green; it holds, then all burst together.
     // The meter is told as the burst starts. A wild that stays (a Persisting Wild not removed) goes back
-    // to the board after; with explosion frames it plays the blast and comes back whole first. After
-    // STOP: no waits, everything at once.
-    private IEnumerator BurstWild(PayPhase phase, Action<PayPhase> onPhaseDestroyed)
+    // to the board after; with explosion frames it plays the blast and comes back whole first. A pair's
+    // area wild puts its colour's tile, icon on, on each cell of the area as it bursts (spreading with
+    // the Shattering's burst). After STOP: no waits, everything at once.
+    private IEnumerator BurstWild(TumbleStep step, PayPhase phase, Action<PayPhase> onPhaseDestroyed)
     {
         WildCell wild = phase.Wild;
         GridPosition wildPos = wild.Position;
         bool wildStays = !PhaseDestroys(phase, wildPos);
+        // The pairs this wild gives the area of: their tiles come on with its burst
+        FindPairsMarkedBy(step, wildPos);
 
         // The wind-up: the kind's explosion frames up to the blast (its column drawn over the others,
         // so the blast covers the cells around it), or the pop and the optional blast
@@ -1227,11 +1280,14 @@ public class GridView : MonoBehaviour
                 int distance = DistanceFrom(wildPos, pos);
                 if (current >= 0 && distance > current && !isSlamStopRequested) yield return waitShatteringStep;
                 current = distance;
+                MarkPairAreas(wildPos, distance);
                 BurstCell(pos, CellWin(phase, pos), distance == 0 ? explosion : null);
             }
+            MarkPairAreas(wildPos, int.MaxValue);
         }
         else
         {
+            MarkPairAreas(wildPos, int.MaxValue);
             for (int i = 0; i < wildCellsScratch.Count; i++)
             {
                 GridPosition pos = wildCellsScratch[i];
@@ -1953,113 +2009,261 @@ public class GridView : MonoBehaviour
 
     #region Watermarks
 
-    // One image per cell and colour on the watermark layer, all off, each the size of the cell's item
-    // times watermarkScale. A cell under two colours shows the last one made over the other (Green over
-    // Pink over Blue; owner, 2026-12-24: one colour showing is fine for now).
-    private void BuildWatermarkLayer()
+    // What the watermarks look like (owner, 2026-12-19, from the reference's Pink pair; Green and Blue
+    // the same way — a guess until a reference shows them):
+    //   - at the screen's start, the cells this screen's watermarks are on show their colour's box
+    //     (made by the screen before), and each pair's area wild gets its colour's box behind it;
+    //   - as the area wild bursts, every cell of its area gets the colour's box with its icon (Pink: the
+    //     bomb, Green: WILD, Blue: 10X), spreading with the Shattering's burst;
+    //   - at the screen's end the icons fade with the numbers; the boxes stay through the fall, for
+    //     the next screen;
+    //   - on that screen the Pink boxes fade once their gems have burst; Blue and Green stay to its end.
+    // One box per cell (owner, 2026-12-24): a cell under two colours shows one, a new mark over the
+    // cell's old one, and of two at once Green over Pink over Blue. The tiles are in the scene, one per
+    // cell (watermarkTiles); their size and place follow the board as the init arrives.
+    private void PrepareWatermarkTiles()
     {
-        for (int i = 0; i < watermarkObjects.Count; i++)
+        watermarkBoxes = null;
+        watermarkIcons = null;
+        if (watermarkTiles == null || watermarkTiles.Length == 0)
         {
-            if (watermarkObjects[i] != null) Destroy(watermarkObjects[i]);
+            if (watermarkLayer != null) Debug.LogError("[GridView] No watermark tiles are wired (GridView › Watermark Tiles): the watermarks won't show.");
+            return;
         }
-        watermarkObjects.Clear();
 
-        watermarkImages = new Image[columns, rows, WatermarkColourCount];
-        watermarkShown = new bool[columns, rows, WatermarkColourCount];
-        watermarkTarget = new bool[columns, rows, WatermarkColourCount];
-        if (watermarkLayer == null) return;
+        var problems = new StringBuilder();
+        if (watermarkTiles.Length != columns) problems.Append($"\n- {watermarkTiles.Length} columns of tiles; the init has {columns}.");
+        for (int c = 0; c < columns && c < watermarkTiles.Length; c++)
+        {
+            List<WatermarkTile> tiles = watermarkTiles[c] != null ? watermarkTiles[c].tiles : null;
+            int count = tiles != null ? tiles.Count : 0;
+            if (count != rows) { problems.Append($"\n- column {c} has {count} tiles; the init has {rows} rows."); continue; }
+            for (int r = 0; r < rows; r++)
+            {
+                if (tiles[r] == null || tiles[r].box == null) problems.Append($"\n- column {c}, row {r}: no box.");
+            }
+        }
+        if (problems.Length > 0)
+        {
+            Debug.LogError("[GridView] The watermark tiles don't match the board; the watermarks won't show:" + problems);
+            return;
+        }
+
+        watermarkBoxes = new Image[columns, rows];
+        watermarkIcons = new Image[columns, rows];
+        activeMarks = new int[columns, rows];
+        newMarks = new int[columns, rows];
+        newMarkIcons = new bool[columns, rows];
+        boxShown = new int[columns, rows];
+        iconShown = new int[columns, rows];
 
         for (int c = 0; c < columns; c++)
         {
             for (int r = 0; r < rows; r++)
             {
+                WatermarkTile tile = watermarkTiles[c].tiles[r];
                 Vector2 size = boardColumns[c].cells[r].rectTransform.rect.size * Mathf.Max(0.01f, watermarkScale);
-                for (int k = 0; k < WatermarkColourCount; k++)
+                RectTransform rt = tile.box.rectTransform;
+                rt.sizeDelta = size;
+                rt.position = HomeWorld(c, r);
+
+                watermarkBoxes[c, r] = tile.box;
+                watermarkIcons[c, r] = tile.icon;
+                HideTileImage(tile.box);
+                HideTileImage(tile.icon);
+                boxShown[c, r] = -1;
+                iconShown[c, r] = -1;
+            }
+        }
+    }
+
+    private static void HideTileImage(Image image)
+    {
+        if (image == null) return;
+        image.DOKill();
+        image.raycastTarget = false;
+        image.enabled = false;
+    }
+
+    // No watermarks: a new spin, or the opening board.
+    private void ClearWatermarks(bool instant)
+    {
+        if (watermarkBoxes == null) return;
+        Array.Clear(activeMarks, 0, activeMarks.Length);
+        Array.Clear(newMarks, 0, newMarks.Length);
+        Array.Clear(newMarkIcons, 0, newMarkIcons.Length);
+        RefreshWatermarks(instant ? 0f : watermarkFadeDuration, instant ? 0f : watermarkFadeDuration);
+    }
+
+    // The screen's start: its watermarks, and a box behind each pair's area wild.
+    private void ShowScreenWatermarks(TumbleStep step, bool instant)
+    {
+        if (watermarkBoxes == null) return;
+        SetMarks(activeMarks, step.ActiveWatermarks);
+        Array.Clear(newMarks, 0, newMarks.Length);
+        Array.Clear(newMarkIcons, 0, newMarkIcons.Length);
+
+        for (int i = 0; i < step.WildPairs.Count; i++)
+        {
+            WildPair pair = step.WildPairs[i];
+            WildCell areaWild = AreaWildOf(pair);
+            if (areaWild == null || !InBoard(areaWild.Position)) continue;
+            newMarks[areaWild.Position.Column, areaWild.Position.Row] |= 1 << (int)pair.Watermark.Value;
+        }
+
+        float fade = instant ? 0f : watermarkFadeDuration;
+        RefreshWatermarks(fade, fade);
+    }
+
+    // The screen's end: the boxes for the next screen (the server's merged areas) stay or come on, the
+    // rest go; the icons fade with the numbers.
+    private void EndScreenWatermarks(List<WatermarkCell> next, bool instant)
+    {
+        if (watermarkBoxes == null) return;
+        SetMarks(activeMarks, next);
+        Array.Clear(newMarks, 0, newMarks.Length);
+        Array.Clear(newMarkIcons, 0, newMarkIcons.Length);
+        RefreshWatermarks(instant ? 0f : watermarkFadeDuration, instant ? 0f : (isQuickSpinMode ? cellNumberFadeQuick : cellNumberFade));
+    }
+
+    // One colour of this screen's watermarks goes (the Pink, once its gems have burst).
+    private void ClearActiveWatermark(WatermarkColour colour, bool instant)
+    {
+        if (watermarkBoxes == null) return;
+        int bit = 1 << (int)colour;
+        for (int c = 0; c < columns; c++)
+        {
+            for (int r = 0; r < rows; r++) activeMarks[c, r] &= ~bit;
+        }
+        float fade = instant ? 0f : watermarkFadeDuration;
+        RefreshWatermarks(fade, fade);
+    }
+
+    // The pairs on this screen whose area comes from the wild at wildPos, into markingPairsScratch.
+    private void FindPairsMarkedBy(TumbleStep step, GridPosition wildPos)
+    {
+        markingPairsScratch.Clear();
+        if (watermarkBoxes == null || step == null) return;
+        for (int i = 0; i < step.WildPairs.Count; i++)
+        {
+            WildPair pair = step.WildPairs[i];
+            WildCell areaWild = AreaWildOf(pair);
+            if (areaWild != null && areaWild.Position.Matches(wildPos)) markingPairsScratch.Add(pair);
+        }
+    }
+
+    // markingPairsScratch's areas, out to this distance from the wild: the colour's box with its icon.
+    private void MarkPairAreas(GridPosition wildPos, int upToDistance)
+    {
+        if (watermarkBoxes == null || markingPairsScratch.Count == 0) return;
+        for (int i = 0; i < markingPairsScratch.Count; i++)
+        {
+            WildPair pair = markingPairsScratch[i];
+            int bit = 1 << (int)pair.Watermark.Value;
+            for (int a = 0; a < pair.Area.Count; a++)
+            {
+                GridPosition pos = pair.Area[a];
+                if (!InBoard(pos) || DistanceFrom(wildPos, pos) > upToDistance) continue;
+                newMarks[pos.Column, pos.Row] |= bit;
+                newMarkIcons[pos.Column, pos.Row] = true;
+            }
+        }
+        float fade = isSlamStopRequested ? 0f : watermarkFadeDuration;
+        RefreshWatermarks(fade, fade);
+    }
+
+    // The wild whose pattern gives a pair's area (null: a Persisting pair, or neither wild is of it).
+    private WildCell AreaWildOf(WildPair pair)
+    {
+        if (pair == null || pair.MakesPersisting || !pair.Watermark.HasValue) return null;
+        int colour = (int)pair.Watermark.Value;
+        if (colour < 0 || colour >= WatermarkColourCount) return null;
+        WildKind kind = watermarkAreaKinds[colour];
+        if (pair.Left != null && pair.Left.Kind == kind) return pair.Left;
+        if (pair.Right != null && pair.Right.Kind == kind) return pair.Right;
+        return null;
+    }
+
+    private void SetMarks(int[,] marks, List<WatermarkCell> cells)
+    {
+        Array.Clear(marks, 0, marks.Length);
+        if (cells == null) return;
+        for (int i = 0; i < cells.Count; i++)
+        {
+            WatermarkCell cell = cells[i];
+            if (cell == null || !InBoard(cell.Position)) continue;
+            for (int k = 0; k < cell.Colours.Count; k++)
+            {
+                int colour = (int)cell.Colours[k];
+                if (colour >= 0 && colour < WatermarkColourCount) marks[cell.Position.Column, cell.Position.Row] |= 1 << colour;
+            }
+        }
+    }
+
+    // Every tile to what the marks say: a new mark over the old one; its icon while it has one.
+    private void RefreshWatermarks(float boxFade, float iconFade)
+    {
+        for (int c = 0; c < columns; c++)
+        {
+            for (int r = 0; r < rows; r++)
+            {
+                int box = TopColour(newMarks[c, r]);
+                if (box < 0) box = TopColour(activeMarks[c, r]);
+                int icon = newMarkIcons[c, r] ? TopColour(newMarks[c, r]) : -1;
+                if (icon >= 0 && LookFor(icon).icon == null) icon = -1;
+
+                if (box != boxShown[c, r])
                 {
-                    WatermarkLook look = LookFor(k);
-                    var go = new GameObject($"Watermark {c},{r} {(WatermarkColour)k}", typeof(RectTransform), typeof(Image));
-                    var rt = (RectTransform)go.transform;
-                    rt.SetParent(watermarkLayer, false);
-                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
-                    rt.sizeDelta = size;
-                    rt.position = HomeWorld(c, r);
-
-                    var image = go.GetComponent<Image>();
-                    image.sprite = look.sprite;
-                    image.color = WithAlpha(look.color, 0f);
-                    image.raycastTarget = false;
-                    image.enabled = false;
-
-                    watermarkImages[c, r, k] = image;
-                    watermarkObjects.Add(go);
+                    SetTileImage(watermarkBoxes[c, r], boxShown[c, r], box, false, boxFade);
+                    boxShown[c, r] = box;
+                }
+                if (icon != iconShown[c, r])
+                {
+                    SetTileImage(watermarkIcons[c, r], iconShown[c, r], icon, true, iconFade);
+                    iconShown[c, r] = icon;
                 }
             }
         }
     }
 
-    // Shows exactly these watermarks (null: none). A cell that keeps its colour doesn't flicker; two
-    // colours on one cell are both on, the later one drawn over the other.
-    private void ApplyWatermarks(List<WatermarkCell> marks, bool instant)
+    // Of two colours at once, Green over Pink over Blue. -1: none.
+    private static int TopColour(int marks)
     {
-        if (watermarkImages == null) return;
-
-        Array.Clear(watermarkTarget, 0, watermarkTarget.Length);
-        if (marks != null)
+        for (int k = WatermarkColourCount - 1; k >= 0; k--)
         {
-            for (int i = 0; i < marks.Count; i++)
+            if ((marks & (1 << k)) != 0) return k;
+        }
+        return -1;
+    }
+
+    // A tile's box or icon from one colour to another (-1: off): fades in from nothing, out to nothing,
+    // and swaps straight from one colour to another.
+    private void SetTileImage(Image image, int from, int to, bool icon, float fade)
+    {
+        if (image == null) return;
+        image.DOKill();
+
+        if (to < 0)
+        {
+            if (fade <= 0f || !image.enabled)
             {
-                WatermarkCell mark = marks[i];
-                if (mark == null || !InBoard(mark.Position)) continue;
-                for (int k = 0; k < mark.Colours.Count; k++)
-                {
-                    int colour = (int)mark.Colours[k];
-                    if (colour >= 0 && colour < WatermarkColourCount) watermarkTarget[mark.Position.Column, mark.Position.Row, colour] = true;
-                }
+                image.enabled = false;
+                return;
             }
+            image.DOFade(0f, fade).OnComplete(() => image.enabled = false);
+            return;
         }
 
-        for (int c = 0; c < columns; c++)
+        WatermarkLook look = LookFor(to);
+        image.sprite = icon ? look.icon : look.sprite;
+        image.enabled = true;
+        if (from >= 0 || fade <= 0f)
         {
-            for (int r = 0; r < rows; r++)
-            {
-                for (int k = 0; k < WatermarkColourCount; k++)
-                {
-                    bool want = watermarkTarget[c, r, k];
-                    if (want == watermarkShown[c, r, k]) continue;
-                    watermarkShown[c, r, k] = want;
-
-                    Image image = watermarkImages[c, r, k];
-                    if (image == null) continue;
-                    Color colour = LookFor(k).color;
-                    image.DOKill();
-
-                    if (want)
-                    {
-                        // Follows the board, should the layout have moved since it was built.
-                        image.rectTransform.position = HomeWorld(c, r);
-                        image.enabled = true;
-                        if (instant || watermarkFadeDuration <= 0f)
-                        {
-                            image.color = colour;
-                        }
-                        else
-                        {
-                            image.color = WithAlpha(colour, 0f);
-                            image.DOFade(colour.a, watermarkFadeDuration);
-                        }
-                    }
-                    else if (instant || watermarkFadeDuration <= 0f)
-                    {
-                        image.color = WithAlpha(colour, 0f);
-                        image.enabled = false;
-                    }
-                    else
-                    {
-                        image.DOFade(0f, watermarkFadeDuration).OnComplete(() => image.enabled = false);
-                    }
-                }
-            }
+            image.color = look.color;
+            return;
         }
+        image.color = WithAlpha(look.color, 0f);
+        image.DOFade(look.color.a, fade);
     }
 
     private WatermarkLook LookFor(int colour)
