@@ -12358,10 +12358,10 @@ RectTransform:
   - {fileID: 1502470263}
   m_Father: {fileID: 2095227330}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 1920, y: 1080}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &274675664
 MonoBehaviour:
@@ -58603,7 +58603,7 @@ MonoBehaviour:
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
-  m_Maskable: 1
+  m_Maskable: 0
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
@@ -63784,6 +63784,7 @@ MonoBehaviour:
   CanvasScaler: {fileID: 2095227328}
   transitionDuration: 0.2
   waitForRotation: 0.2
+  enablePortrait: 0
   androidKeyword: MB
   iphoneKeyword: IP
   mobileKeyword: mobile
@@ -68546,7 +68547,7 @@ GameObject:
   - component: {fileID: 1454763087}
   - component: {fileID: 1454763086}
   m_Layer: 0
-  m_Name: OcController
+  m_Name: OCController
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -68564,32 +68565,23 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4f81d0abac9f9a84b9e7e89295e3a49e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OCController
-  orientationChange: {fileID: 0}
-  canvasScaler: {fileID: 0}
-  slotObject: {fileID: 0}
+  orientationChange: {fileID: 1353408117}
+  canvasScaler: {fileID: 2095227328}
+  slotObject: {fileID: 749700607}
   resizedObjects: []
-  landscapePanelObject: {fileID: 0}
-  portraitPanelObject: {fileID: 0}
-  landscapeBackground: {fileID: 0}
-  portraitBackground: {fileID: 0}
+  squareResizedObjects: []
+  landscapePanelObject: {fileID: 1656968641}
+  landscapeBackground: {fileID: 1228590864}
   landscapeReferenceResolution: {x: 1920, y: 1080}
-  portraitReferenceResolution: {x: 1080, y: 1920}
   landscapeResizedObjectSize: {x: 1920, y: 1080}
-  portraitResizedObjectSize: {x: 1080, y: 1920}
+  landscapeSquareResizedObjectSize: {x: 1920, y: 1080}
   landscapeSlotScale: {x: 1, y: 1, z: 1}
-  portraitSlotScale: {x: 0.73, y: 0.73, z: 0.73}
   landscapeSlotPosition: {x: 0, y: 0, z: 0}
-  portraitSlotPosition: {x: 0, y: -150, z: 0}
   logoObject: {fileID: 0}
   landscapeLogoScale: {x: 1, y: 1, z: 1}
-  portraitLogoScale: {x: 1.27, y: 1.27, z: 1.27}
   landscapeLogoPosition: {x: 0, y: 355}
-  portraitLogoPosition: {x: 0, y: 500}
-  charObj: {fileID: 0}
-  landscapeCharScale: {x: 1, y: 1, z: 1}
-  portraitCharScale: {x: 1.27, y: 1.27, z: 1.27}
-  landscapeCharPosition: {x: 0, y: 355}
-  portraitCharPosition: {x: 0, y: 500}
+  infoPageScrollObject: {fileID: 2115638692}
+  guideScrollObject: {fileID: 627276383}
   transitionDuration: 0.2
 --- !u!4 &1454763087
 Transform:
@@ -78142,6 +78134,11 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1656480904}
   m_CullTransparentMesh: 1
+--- !u!1 &1656968641 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5889650827618930644, guid: 49d19e46961b84f0aa6bc2129347f0e0, type: 3}
+  m_PrefabInstance: {fileID: 198469596}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1660221537
 GameObject:
   m_ObjectHideFlags: 0

@@ -21,6 +21,9 @@ public class OrientationChange : MonoBehaviour
     [SerializeField] private float transitionDuration = 0.2f;
     [SerializeField] private float waitForRotation = 0.2f;
 
+    [Header("Orientation Settings")]
+    [SerializeField] private bool enablePortrait = true;
+
     [Header("Device Detection Settings")]
     [SerializeField] private string androidKeyword = "MB";
     [SerializeField] private string iphoneKeyword = "IP";
@@ -30,7 +33,6 @@ public class OrientationChange : MonoBehaviour
     public static event Action<OrientationMode, int, int> OnOrientationChanged;
     public event Action<OrientationMode, int, int> OnOrientationChangedInstance;
 
-    private Vector2 ReferenceAspect;
     private Tween matchTween;
     private Tween rotationTween;
     private Coroutine rotationRoutine;
@@ -44,17 +46,26 @@ public class OrientationChange : MonoBehaviour
     public OrientationMode CurrentMode => currentMode;
     public bool IsLandscape => isLandscape;
     public bool IsMobile => IsMobileDevice();
+    public bool EnablePortrait
+    {
+        get => enablePortrait;
+        set
+        {
+            enablePortrait = value;
+            ApplyMatch(lastWidth > 0 ? lastWidth : Screen.width, lastHeight > 0 ? lastHeight : Screen.height);
+        }
+    }
+
+    private void OnValidate()
+    {
+        if (Application.isPlaying)
+        {
+            ApplyMatch(lastWidth > 0 ? lastWidth : Screen.width, lastHeight > 0 ? lastHeight : Screen.height);
+        }
+    }
 
     private void Awake()
     {
-        if (CanvasScaler != null)
-        {
-            ReferenceAspect = CanvasScaler.referenceResolution;
-        }
-        else
-        {
-            ReferenceAspect = new Vector2(1920, 1080);
-        }
     }
 
     private void Start()
@@ -62,12 +73,12 @@ public class OrientationChange : MonoBehaviour
         ApplyMatch(Screen.width, Screen.height);
     }
 
-    public void DeviceCheck(string device)
+    private void DeviceCheck(string device)
     {
         DiviceCheck(device);
     }
 
-    public void DiviceCheck(string device)
+    private void DiviceCheck(string device)
     {
         Debug.Log($"[OrientationChange] Device detected: {device}");
         currentDevice = device;
@@ -76,7 +87,7 @@ public class OrientationChange : MonoBehaviour
         ApplyMatch(w, h);
     }
 
-    public bool IsMobileDevice()
+    private bool IsMobileDevice()
     {
         if (!string.IsNullOrEmpty(currentDevice))
         {
@@ -96,7 +107,7 @@ public class OrientationChange : MonoBehaviour
 #endif
     }
 
-    public void SwitchDisplay(string dimensions)
+    private void SwitchDisplay(string dimensions)
     {
         if (rotationRoutine != null) StopCoroutine(rotationRoutine);
         rotationRoutine = StartCoroutine(RotationCoroutine(dimensions));
@@ -120,55 +131,41 @@ public class OrientationChange : MonoBehaviour
     {
         lastWidth = width;
         lastHeight = height;
-        isLandscape = width >= height;
+        isLandscape = width > height;
         bool isMobile = IsMobileDevice();
+        bool portraitViewport = height > width;
 
-        if (isLandscape)
-        {
-            currentMode = OrientationMode.Landscape;
-        }
-        else if (isMobile)
-        {
-            currentMode = OrientationMode.MobilePortrait;
-        }
-        else
-        {
-            currentMode = OrientationMode.DesktopPortrait;
-        }
+        // Gold 777 keeps its landscape presentation and public event contract,
+        // even when that presentation is fitted into a portrait-shaped viewport.
+        currentMode = OrientationMode.Landscape;
 
-        // Apply Rotation: DesktopPortrait gets -90 degrees rotation, MobilePortrait & Landscape get 0 degrees.
-        Quaternion targetRotation = (currentMode == OrientationMode.DesktopPortrait) ? Quaternion.Euler(0, 0, -90) : Quaternion.identity;
+        Quaternion targetRotation = portraitViewport
+            ? Quaternion.Euler(0f, 0f, -90f)
+            : Quaternion.identity;
         if (UIWrapper != null)
         {
             if (rotationTween != null && rotationTween.IsActive()) rotationTween.Kill();
             rotationTween = UIWrapper.DOLocalRotateQuaternion(targetRotation, transitionDuration).SetEase(Ease.OutCubic);
+
+            // The wrapper is rotated in portrait, so it needs the canvas size with width/height swapped;
+            // otherwise a stretched wrapper keeps the portrait rect and overflows the screen sideways.
+            // Canvas size in units = screen pixels / scaleFactor; these are the scale factors the match tween below ends on.
+            float targetScale = portraitViewport
+                ? Mathf.Min(width / 1080f, height / 1920f)
+                : Mathf.Min(width / 1920f, height / 1080f);
+            Vector2 canvasSize = new Vector2(width, height) / targetScale;
+            UIWrapper.anchorMin = UIWrapper.anchorMax = UIWrapper.pivot = new Vector2(0.5f, 0.5f);
+            UIWrapper.anchoredPosition = Vector2.zero;
+            UIWrapper.sizeDelta = portraitViewport ? new Vector2(canvasSize.y, canvasSize.x) : canvasSize;
         }
 
-        // Calculate CanvasScaler Match Width/Height
         if (CanvasScaler != null)
         {
-            Vector2 refRes = (currentMode == OrientationMode.MobilePortrait) ? new Vector2(1080f, 1920f) : new Vector2(1920f, 1080f);
-            CanvasScaler.referenceResolution = refRes;
+            CanvasScaler.referenceResolution = new Vector2(1920f, 1080f);
 
-            float refW = refRes.x;
-            float refH = refRes.y;
-
-            float scaleW, scaleH;
-            if (currentMode == OrientationMode.DesktopPortrait)
-            {
-                // In DesktopPortrait, UIWrapper is rotated -90 degrees.
-                // Canvas width (1920) corresponds to screen height.
-                // Canvas height (1080) corresponds to screen width.
-                scaleW = (float)height / refW;
-                scaleH = (float)width / refH;
-            }
-            else
-            {
-                scaleW = (float)width / refW;
-                scaleH = (float)height / refH;
-            }
-
-            float targetMatch = (scaleW <= scaleH) ? 0f : 1f;
+            float targetMatch = portraitViewport
+                ? CalculateTargetMatch(OrientationMode.DesktopPortrait, width, height)
+                : CalculateTargetMatch(OrientationMode.Landscape, width, height);
 
             if (matchTween != null && matchTween.IsActive()) matchTween.Kill();
             matchTween = DOTween.To(() => CanvasScaler.matchWidthOrHeight, x => CanvasScaler.matchWidthOrHeight = x, targetMatch, transitionDuration).SetEase(Ease.InOutQuad);
@@ -176,9 +173,37 @@ public class OrientationChange : MonoBehaviour
 
         Debug.Log($"[OrientationChange] Dimensions: {width}x{height}, Mode: {currentMode}, isLandscape: {isLandscape}, isMobile: {isMobile}");
 
-        // Notify Listeners (including OCController)
         OnOrientationChanged?.Invoke(currentMode, width, height);
         OnOrientationChangedInstance?.Invoke(currentMode, width, height);
+    }
+
+    private float CalculateTargetMatch(OrientationMode mode, int width, int height)
+    {
+        if (mode == OrientationMode.Landscape)
+        {
+            float scaleW = (float)width / 1920f;
+            float scaleH = (float)height / 1080f;
+            return (scaleW <= scaleH) ? 0f : 1f;
+        }
+        else if (mode == OrientationMode.MobilePortrait)
+        {
+            float scaleW = (float)width / 1080f;
+            float scaleH = (float)height / 1920f;
+            return (scaleW <= scaleH) ? 0f : 1f;
+        }
+        else
+        {
+            float targetScale = Mathf.Min((float)width / 1080f, (float)height / 1920f);
+            float logWidth = Mathf.Log((float)width / 1920f, 2f);
+            float logHeight = Mathf.Log((float)height / 1080f, 2f);
+
+            float diff = logHeight - logWidth;
+            if (Mathf.Abs(diff) < 0.0001f) return 0.5f;
+
+            float logTarget = Mathf.Log(targetScale, 2f);
+            float match = (logTarget - logWidth) / diff;
+            return Mathf.Clamp01(match);
+        }
     }
 
     private void Update()
