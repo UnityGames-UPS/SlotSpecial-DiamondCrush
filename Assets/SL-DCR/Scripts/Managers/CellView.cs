@@ -847,13 +847,13 @@ public class CellView : MonoBehaviour
     /// Plays a sprite sequence once at a fixed FPS driven by elapsed time, so it takes the same
     /// time on slow and fast devices (frames are skipped instead of the animation slowing down).
     /// </summary>
-    private IEnumerator PlayFramesOnce(Image target, Sprite[] frames, float fps, float maxDuration)
+    internal static IEnumerator PlayFramesOnce(Image target, Sprite[] frames, float fps, float maxDuration)
     {
         return PlayFrameRange(target, frames, 0, frames.Length, fps, maxDuration);
     }
 
     // The same for count frames from first (the gems' glow, then their break, are one sequence).
-    private IEnumerator PlayFrameRange(Image target, Sprite[] frames, int first, int count, float fps, float maxDuration)
+    private static IEnumerator PlayFrameRange(Image target, Sprite[] frames, int first, int count, float fps, float maxDuration)
     {
         count = Mathf.Min(count, frames.Length - first);
         if (count <= 0 || fps <= 0f) yield break;

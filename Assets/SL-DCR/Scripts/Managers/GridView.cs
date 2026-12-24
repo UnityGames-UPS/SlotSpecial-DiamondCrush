@@ -10,8 +10,7 @@ using Spine.Unity;
 
 // The board (owner's layout, 2026-12-10): a fixed set of plain Images placed in the scene and wired by
 // hand — per column, its visible items (one per row) and a buffer — with every symbol animation on a
-// separate animation layer of CellView slots, one per cell, as AT's reels had. Nothing is
-// created at runtime.
+// separate animation layer of CellView slots, one per cell, as AT's reels had.
 //
 //   - The size comes from the init (Configure); the wiring must match it, or no board plays.
 //   - Rows are numbered as the server numbers them, row 0 at the TOP. Each cell's place is where the
@@ -302,6 +301,10 @@ public class GridView : MonoBehaviour
     [SerializeField] private SymbolFrames[] wildBlastFrames;
     [Tooltip("Optional: an activated wild's own explosion, by wild kind — 0 Unstable, 1 Shattering, 2 Shocking, 3 Persisting. A kind with frames plays its charge instead of the wind-up's pop, its pattern bursts on the blast, and the wild breaks up with the rest (or, when it stays, comes back whole). Filled by Tools > SL-DCR > Board Setup > 'Set the wilds' explosion frames'. The frames play at the gems' speed (Gem Frames).")]
     [SerializeField] private WildExplosionFrames[] wildExplosionFrames;
+    [Tooltip("One star animation at each square reached by the Shattering wave, including empty squares.")]
+    [SerializeField] private Sprite[] shatteringWaveFrames;
+    [Tooltip("Size multiplier for the star effect on each Shattering wave square.")]
+    [SerializeField, Min(0.01f)] private float shatteringWaveScale = 1f;
     [Tooltip("A wild that stays: how long the still wild takes to grow back after its explosion's last frame.")]
     [SerializeField] private float wildStayReturnDuration = 0.12f;
 
@@ -414,6 +417,10 @@ public class GridView : MonoBehaviour
     private readonly List<CellView> numberSlots = new List<CellView>(36);
     // The cells of the wild bursting now, by their distance from it.
     private readonly List<GridPosition> wildCellsScratch = new List<GridPosition>(12);
+    private RectTransform shatteringWaveLayer;
+    private Image[,] shatteringStars;
+    private Coroutine[,] shatteringStarRoutines;
+    private bool HasShatteringWaveFrames => shatteringWaveFrames != null && shatteringWaveFrames.Length > 0 && shatteringWaveFrames[0] != null;
     private WaitForSeconds waitExplode;
     private WaitForSeconds waitTransform;
     private Action<CellView> cachedOnSlotBurst;
@@ -521,6 +528,7 @@ public class GridView : MonoBehaviour
 
         isConfigured = false;
         StopSpinLoop();
+        ClearShatteringStars();
 
         columns = config.reelCount;
         rows = config.rowCount;
@@ -562,6 +570,14 @@ public class GridView : MonoBehaviour
         pools = new List<Image>[columns];
         slots = new CellView[columns, rows];
         slotShown = new bool[columns, rows];
+        if (shatteringStars != null &&
+            (shatteringStars.GetLength(0) != columns || shatteringStars.GetLength(1) != rows))
+        {
+            Destroy(shatteringWaveLayer.gameObject);
+            shatteringWaveLayer = null;
+            shatteringStars = null;
+            shatteringStarRoutines = null;
+        }
         columnState = new ColumnState[columns];
         columnSpeed = new float[columns];
         resultsTaken = new int[columns];
@@ -1084,6 +1100,8 @@ public class GridView : MonoBehaviour
             // A pair's area wild with nothing to destroy still leaves its watermark
             FindPairsMarkedBy(step, explosion.Wild.Position);
             MarkPairAreas(explosion.Wild.Position, int.MaxValue);
+            if (explosion.Wild.Kind == WildKind.Shattering && HasShatteringWaveFrames)
+                yield return PlayShatteringWave(explosion.Wild.Position);
         }
         if (phaseCellsScratch.Count > 0)
         {
@@ -1278,17 +1296,7 @@ public class GridView : MonoBehaviour
 
         if (spreads)
         {
-            // Outward from the wild: everything at one distance together, the next a step later
-            int current = -1;
-            for (int i = 0; i < wildCellsScratch.Count; i++)
-            {
-                GridPosition pos = wildCellsScratch[i];
-                int distance = DistanceFrom(wildPos, pos);
-                if (current >= 0 && distance > current && !isSlamStopRequested) yield return waitShatteringStep;
-                current = distance;
-                MarkPairAreas(wildPos, distance);
-                BurstCell(pos, CellWin(phase, pos), distance == 0 ? explosion : null);
-            }
+            yield return PlayShatteringWave(wildPos, phase, explosion);
             MarkPairAreas(wildPos, int.MaxValue);
         }
         else
@@ -1304,6 +1312,103 @@ public class GridView : MonoBehaviour
         yield return WaitForPhaseEnd();
 
         if (wildStays) HideSlot(wildPos, restoreItem: true);
+    }
+
+    // The star crosses every square of the row and column. Only the server's destroyed cells break.
+    private IEnumerator PlayShatteringWave(GridPosition origin, PayPhase phase = null, WildExplosionFrames explosion = null)
+    {
+        bool showStars = HasShatteringWaveFrames;
+        int destroyedCount = phase == null ? 0 : wildCellsScratch.Count;
+        int lastDistance = destroyedCount == 0 ? 0 : DistanceFrom(origin, wildCellsScratch[destroyedCount - 1]);
+        if (showStars)
+        {
+            int horizontalReach = Mathf.Max(origin.Column, columns - origin.Column - 1);
+            int verticalReach = Mathf.Max(origin.Row, rows - origin.Row - 1);
+            lastDistance = Mathf.Max(horizontalReach, verticalReach);
+        }
+
+        int nextDestroyed = 0;
+        bool waveStarted = false;
+        for (int distance = 0; distance <= lastDistance; distance++)
+        {
+            bool destroysHere = nextDestroyed < destroyedCount &&
+                DistanceFrom(origin, wildCellsScratch[nextDestroyed]) == distance;
+            if (!showStars && !destroysHere) continue;
+            if (waveStarted && !isSlamStopRequested) yield return waitShatteringStep;
+            waveStarted = true;
+
+            if (showStars && distance > 0)
+            {
+                PlayShatteringStar(origin.Column - distance, origin.Row);
+                PlayShatteringStar(origin.Column + distance, origin.Row);
+                PlayShatteringStar(origin.Column, origin.Row - distance);
+                PlayShatteringStar(origin.Column, origin.Row + distance);
+            }
+
+            while (nextDestroyed < destroyedCount && DistanceFrom(origin, wildCellsScratch[nextDestroyed]) == distance)
+            {
+                GridPosition pos = wildCellsScratch[nextDestroyed++];
+                MarkPairAreas(origin, distance);
+                BurstCell(pos, CellWin(phase, pos), distance == 0 ? explosion : null);
+            }
+        }
+    }
+
+    private void PlayShatteringStar(int column, int row)
+    {
+        if (!InBoard(column, row)) return;
+
+        // Keep star images independent of CellView, which can reset as a symbol finishes breaking.
+        if (shatteringWaveLayer == null)
+        {
+            Transform animationLayer = slots[0, 0].transform.parent.parent;
+            shatteringWaveLayer = (RectTransform)new GameObject("Shattering Wave Effects", typeof(RectTransform)).transform;
+            shatteringWaveLayer.SetParent(animationLayer.parent, false);
+            shatteringWaveLayer.SetSiblingIndex(animationLayer.GetSiblingIndex() + 1);
+            shatteringStars = new Image[columns, rows];
+            shatteringStarRoutines = new Coroutine[columns, rows];
+        }
+
+        Image star = shatteringStars[column, row];
+        if (star == null)
+        {
+            var overlay = new GameObject($"Shattering Star {column}, {row}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            star = overlay.GetComponent<Image>();
+            star.rectTransform.SetParent(shatteringWaveLayer, false);
+            star.preserveAspect = true;
+            star.raycastTarget = false;
+            shatteringStars[column, row] = star;
+        }
+
+        star.rectTransform.position = HomeWorld(column, row);
+        star.rectTransform.sizeDelta = ((RectTransform)slots[column, row].transform).rect.size * shatteringWaveScale;
+        star.sprite = shatteringWaveFrames[0];
+        star.enabled = true;
+        if (shatteringStarRoutines[column, row] != null) StopCoroutine(shatteringStarRoutines[column, row]);
+        shatteringStarRoutines[column, row] = StartCoroutine(AnimateShatteringStar(star, column, row));
+    }
+
+    private IEnumerator AnimateShatteringStar(Image star, int column, int row)
+    {
+        yield return CellView.PlayFramesOnce(star, shatteringWaveFrames, GemFrameFps, float.PositiveInfinity);
+        star.enabled = false;
+        shatteringStarRoutines[column, row] = null;
+    }
+
+    private void ClearShatteringStars()
+    {
+        if (shatteringStars == null) return;
+        for (int column = 0; column < shatteringStars.GetLength(0); column++)
+        {
+            for (int row = 0; row < shatteringStars.GetLength(1); row++)
+            {
+                Coroutine animation = shatteringStarRoutines[column, row];
+                if (animation != null) StopCoroutine(animation);
+                shatteringStarRoutines[column, row] = null;
+                Image star = shatteringStars[column, row];
+                if (star != null) star.enabled = false;
+            }
+        }
     }
 
     // A destroyed cell: its slot plays the burst and keeps showing the cell's win (the server's, if
@@ -1735,6 +1840,7 @@ public class GridView : MonoBehaviour
     private void HideAllSlots()
     {
         HideLightning();
+        ClearShatteringStars();
         ClearCellNumbers();
         HidePhaseTotal();
         if (slots == null) return;
@@ -2292,6 +2398,7 @@ public class GridView : MonoBehaviour
 
     private void OnDisable()
     {
+        ClearShatteringStars();
         // Coroutines stop with the object: the spin loop has to start again.
         spinLoopRoutine = null;
     }
@@ -2326,6 +2433,7 @@ public class GridView : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (shatteringWaveLayer != null) Destroy(shatteringWaveLayer.gameObject);
         if (cellNumberMaterial != null) Destroy(cellNumberMaterial);
         if (phaseTotalMaterial != null) Destroy(phaseTotalMaterial);
         if (phaseTotalFont != null) Destroy(phaseTotalFont);
