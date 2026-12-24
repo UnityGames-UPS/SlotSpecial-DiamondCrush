@@ -25,6 +25,11 @@ using UnityEngine.UI;
 //
 // The flying penguins draw on flightLayer (empty: this object, after the board in the scene, so they
 // fly over it); a landed one moves to its spot's landing point and stays until the tree empties.
+//
+// The bottom three spots (no label: they award nothing) show the penguin's silhouette in flat cyan
+// until a penguin lands there, as in the free-games reference (owner, 2026-12-24). The silhouettes
+// are in the scene (Board Setup > "Set up the Bonus tree" makes and wires them); this only switches
+// them off as a penguin lands and on as the tree empties.
 public class BonusTreeView : MonoBehaviour
 {
     // One spot's pieces. Public only so the Inspector can show it.
@@ -37,6 +42,8 @@ public class BonusTreeView : MonoBehaviour
         public RectTransform landingPoint;
         [Tooltip("The spot's label (the games it awards). Optional: the first spots have none.")]
         public TMP_Text valueText;
+        [Tooltip("Optional: the penguin's silhouette on a spot that awards nothing (the bottom three), shown until a penguin lands there. Board Setup makes it on the landing point.")]
+        public GameObject silhouette;
     }
 
     [Header("Hierarchy Bindings")]
@@ -248,7 +255,11 @@ public class BonusTreeView : MonoBehaviour
             rt.sizeDelta = landedSize;
             LightSpot(spot);
             if (toCrown) PopAtCrown(penguin);
-            else Settle(penguin, target);
+            else
+            {
+                Settle(penguin, target);
+                SetSilhouette(spot, false);
+            }
             if (onLanded != null && waitingForLanding.Remove(onLanded)) onLanded();
         });
         sequence.OnKill(() => flights.Remove(sequence));
@@ -308,6 +319,10 @@ public class BonusTreeView : MonoBehaviour
                 if (spot?.valueText != null) spot.valueText.enabled = true;
             }
         }
+        if (spots != null)
+        {
+            for (int i = 0; i < spots.Length; i++) SetSilhouette(i, true);
+        }
 
         penguinsSent = 0;
         lastDeparture = float.NegativeInfinity;
@@ -329,6 +344,12 @@ public class BonusTreeView : MonoBehaviour
         Action done = onDrained;
         onDrained = null;
         done?.Invoke();
+    }
+
+    private void SetSilhouette(int spot, bool show)
+    {
+        GameObject silhouette = spots != null && spot >= 0 && spot < spots.Length ? spots[spot]?.silhouette : null;
+        if (silhouette != null) silhouette.SetActive(show);
     }
 
     private Image TakePenguin(RectTransform layer)

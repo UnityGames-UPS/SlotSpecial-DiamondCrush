@@ -363,15 +363,14 @@ public class CellView : MonoBehaviour
         activeSequence.Append(rectTransform.DOScale(1.15f, d * 0.4f).SetEase(Ease.InOutQuad));
     }
 
-    // A cell the green lightning has reached: it turns tint, with the lightning's frames over it when
-    // there are any, until it bursts.
-    internal void PlayCharge(Color tint, Sprite[] lightningFrames)
+    // A cell the green lightning covers (the bolts are GridView's): it turns tint, with a small punch,
+    // until it bursts.
+    internal void PlayCharge(Color tint)
     {
         symbolImage.color = tint;
         rectTransform.DOKill();
         rectTransform.localScale = Vector3.one;
         rectTransform.DOPunchScale(new Vector3(0.12f, 0.12f, 0f), 0.15f, 6, 0.5f);
-        PlayBlastEffect(lightningFrames, 1f);
     }
 
     private void StopShake()
@@ -463,6 +462,67 @@ public class CellView : MonoBehaviour
         yield return PlayFramesOnce(burstEffectImage, frames, BurstFps, maxDuration);
         burstEffectImage.enabled = false;
         activeBurstRoutine = null;
+    }
+
+    // A wild's explosion frames up to the blast (GridView.wildExplosionFrames): frames 0 to blastStart - 1,
+    // once at fps, on the symbol image scaled by frameScale (the frames' canvas is bigger than the
+    // still's, the wild the same size in both). In place of PlayWindUp; the last charge frame holds
+    // until PlayWildBlastAndReturn or PlayBreakAnimation (from blastStart) carries on.
+    internal void PlayWildCharge(Sprite[] frames, int blastStart, float fps, float frameScale)
+    {
+        KillActiveTweens();
+        if (transform.parent != null && transform.GetSiblingIndex() < transform.parent.childCount - 1)
+        {
+            transform.SetAsLastSibling();
+        }
+
+        HideSpine();
+        burstEffectImage.enabled = false;
+        rectTransform.localScale = Vector3.one;
+        rectTransform.localRotation = Quaternion.identity;
+        symbolImage.enabled = true;
+        symbolImage.transform.localScale = Vector3.one * frameScale;
+        symbolImage.sprite = frames[0];
+
+        if (gameObject.activeInHierarchy)
+        {
+            activeAnimRoutine = StartCoroutine(BreakFramesRoutine(frames, 0, blastStart, Mathf.Max(1f, fps)));
+        }
+    }
+
+    // A wild that stays: its explosion's blast, frames blastStart to stayLast (the wild whole again),
+    // then the still sprite at its own size grows back from returnScale over returnDuration. Left on
+    // the still wild for GridView to hide (HideSlot), the board item showing again.
+    internal void PlayWildBlastAndReturn(Sprite[] frames, int blastStart, int stayLast, float fps, float frameScale, float returnScale, float returnDuration)
+    {
+        KillActiveTweens();
+        HideSpine();
+        burstEffectImage.enabled = false;
+        rectTransform.localScale = Vector3.one;
+        rectTransform.localRotation = Quaternion.identity;
+        symbolImage.enabled = true;
+        symbolImage.transform.localScale = Vector3.one * frameScale;
+        symbolImage.sprite = frames[blastStart];
+
+        float rate = Mathf.Max(1f, fps);
+        int count = Mathf.Clamp(stayLast - blastStart + 1, 1, frames.Length - blastStart);
+
+        activeSequence = DOTween.Sequence();
+        activeSequence.AppendInterval(count / rate);
+        activeSequence.AppendCallback(() =>
+        {
+            if (activeAnimRoutine != null)
+            {
+                StopCoroutine(activeAnimRoutine);
+                activeAnimRoutine = null;
+            }
+            symbolImage.sprite = baseSymbolSprite;
+            symbolImage.enabled = baseSymbolSprite != null;
+            symbolImage.transform.localScale = Vector3.one * returnScale;
+        });
+        activeSequence.Append(symbolImage.transform.DOScale(1f, Mathf.Max(0.01f, returnDuration)).SetEase(Ease.OutBack));
+
+        if (gameObject.activeInHierarchy) activeAnimRoutine = StartCoroutine(BreakFramesRoutine(frames, blastStart, count, rate));
     }
 
     // A wild of a same-type pair turning into the Persisting Wild where it stands.

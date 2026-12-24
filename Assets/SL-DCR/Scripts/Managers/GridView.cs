@@ -47,6 +47,27 @@ public class GridView : MonoBehaviour
         public float[] shapeScales;
     }
 
+    // A wild kind's own explosion (Graphics/Animations/DiamondCrush/SlotIcons): the charge, the blast,
+    // then the wild breaking up. Its canvas is bigger than a gem's so the blast has room around the wild
+    // (owner, 2026-12-24): the frames are drawn frameScale times the cell's image, on the same centre.
+    [Serializable]
+    public class WildExplosionFrames
+    {
+        public Sprite[] frames;
+        [Tooltip("The first frame of the blast. The frames before it are the charge, played in place of the wind-up's pop; the wild's pattern bursts on this frame.")]
+        public int blastStart;
+        [Tooltip("A wild that stays (a Persisting Wild that isn't removed): the last frame it plays, with the wild whole again after the blast; then the still wild grows back from Stay Return Scale. A wild that is removed plays on to the end (it breaks up).")]
+        public int stayLast;
+        [Tooltip("The wild's size in Stay Last against the still sprite's.")]
+        public float stayReturnScale = 1f;
+        [Tooltip("The frames' canvas against the still sprite's, the wild being the same pixel size in both (Persisting: 800 / 400 = 2). The symbol image is scaled by this while they play.")]
+        public float frameScale = 1f;
+        [Tooltip("Shocking: the frame the green lightning comes in on (the wild turning white); it holds until Blast Start. 0: no cue — the lightning comes after the charge and holds Shocking Lightning Hold.")]
+        public int cueFrame;
+        [Tooltip("The frames' speed, times the gems' (Gem Frame Fps: 30, quick 60). 2: twice as fast.")]
+        public float speed = 1f;
+    }
+
     // How one watermark colour looks on a cell: a sprite (none: a plain rectangle) in a colour.
     [Serializable]
     public class WatermarkLook
@@ -147,16 +168,25 @@ public class GridView : MonoBehaviour
     [Tooltip("Shattering (blue): each step out from the wild starts bursting this long after the one before.")]
     [SerializeField] private float shatteringSpreadStep = 0.20f;
     [SerializeField] private float shatteringSpreadStepQuick = 0.08f;
-    [Tooltip("Shocking (green): the lightning reaches each next cell along the diagonals this long after the one before.")]
-    [SerializeField] private float shockingLightningStep = 0.05f;
-    [SerializeField] private float shockingLightningStepQuick = 0.02f;
-    [Tooltip("Shocking (green): once the lightning covers every cell, how long before they all burst.")]
+    [Tooltip("Shocking (green): how long the lightning holds before the wild and its diagonals burst, when its explosion frames have no Cue Frame (with one, it holds from the cue to their Blast Start).")]
     [SerializeField] private float shockingLightningHold = 0.30f;
     [SerializeField] private float shockingLightningHoldQuick = 0.12f;
-    [Tooltip("Optional: the green lightning's frames, played over each cell it covers. None: the cells only turn shockingTint.")]
-    [SerializeField] private Sprite[] shockingLightningFrames;
     [Tooltip("The colour a cell turns as the green lightning covers it.")]
     [SerializeField] private Color shockingTint = new Color(0.55f, 1f, 0.55f, 1f);
+
+    [Header("Shocking Lightning (Graphics/Animations/DiamondCrush/Lightning)")]
+    [Tooltip("The layer the bolts are drawn on: after the animation layer, over the board window and its size, with a RectMask2D so a bolt stops at the board's edge. Made and wired by Board Setup > 'Set up the lightning'.")]
+    [SerializeField] private RectTransform lightningLayer;
+    [Tooltip("The bolts, one per diagonal direction — 0 down-right, 1 down-left, 2 up-right, 3 up-left — Images on the Lightning Layer, switched off until a Shocking Wild goes off. Made and wired by Board Setup > 'Set up the lightning'. None: no bolts (the cells still turn green).")]
+    [SerializeField] private Image[] lightningBolts;
+    [Tooltip("One bolt, its bright end (Head) at the top left, its tail at the bottom right, crackling in place; looped while the bolts show. The other directions are this one mirrored.")]
+    [SerializeField] private Sprite[] lightningFrames;
+    [SerializeField] private float lightningFps = 30f;
+    [Tooltip("Where the bolt's bright end and its tail are in the frames, as a share of the canvas from its bottom left (measured over the 16 frames, 2026-12-24). The head sits on the wild; the bolt is stretched so head to tail runs along the board's diagonal.")]
+    [SerializeField] private Vector2 lightningHead = new Vector2(0.161f, 0.922f);
+    [SerializeField] private Vector2 lightningTail = new Vector2(0.909f, 0.127f);
+    [Tooltip("How far a bolt's head-to-tail reaches, in diagonal steps. The layer's mask cuts it at the board's edge, so every bolt is the same thickness, short or long (the reference).")]
+    [SerializeField] private float lightningReach = 6f;
 
     [Header("Phase Total (over the board's centre; WinSequence.mp4, measured 2026-12-23)")]
     [Tooltip("The text each pay phase's total shows in: over the board's centre, drawn above the animation layer, saved off (Board Setup > 'Make the phase total's text'). None: no total.")]
@@ -247,12 +277,18 @@ public class GridView : MonoBehaviour
     [Header("Effects")]
     [Tooltip("The burst a destroyed symbol plays when it has no gem frames (Gem Frames above).")]
     [SerializeField] private Sprite[] glassEffectFrames;
-    [Tooltip("Optional: the blast an activated wild plays as it explodes, by wild kind — 0 Unstable, 1 Shattering, 2 Shocking, 3 Persisting. Played on the wild's slot, at the glass burst's size.")]
+    [Tooltip("Optional: the blast an activated wild plays as it explodes, by wild kind — 0 Unstable, 1 Shattering, 2 Shocking, 3 Persisting. Played on the wild's slot, at the glass burst's size. Not played for a kind with Wild Explosion Frames.")]
     [SerializeField] private SymbolFrames[] wildBlastFrames;
+    [Tooltip("Optional: an activated wild's own explosion, by wild kind — 0 Unstable, 1 Shattering, 2 Shocking, 3 Persisting. A kind with frames plays its charge instead of the wind-up's pop, its pattern bursts on the blast, and the wild breaks up with the rest (or, when it stays, comes back whole). Filled by Tools > SL-DCR > Board Setup > 'Set the wilds' explosion frames'. The frames play at the gems' speed (Gem Frames).")]
+    [SerializeField] private WildExplosionFrames[] wildExplosionFrames;
+    [Tooltip("A wild that stays: how long the still wild takes to grow back after its explosion's last frame.")]
+    [SerializeField] private float wildStayReturnDuration = 0.12f;
 
     [Header("Watermarks")]
     [Tooltip("The layer the watermarks are drawn on, under the board items. Its images are made at runtime, one per cell and colour.")]
     [SerializeField] private RectTransform watermarkLayer;
+    [Tooltip("A watermark's size against its cell's item. The tiles (Graphics/Watermarks) are drawn behind the gem and frame it: 1.34 makes them 130 on the 97 cells, a few px apart down the 121 rows (owner, 2026-12-24).")]
+    [SerializeField] private float watermarkScale = 1.34f;
     [SerializeField] private WatermarkLook blueWatermark = new WatermarkLook { color = new Color(0.25f, 0.55f, 1f, 0.45f) };
     [SerializeField] private WatermarkLook pinkWatermark = new WatermarkLook { color = new Color(1f, 0.35f, 0.75f, 0.45f) };
     [SerializeField] private WatermarkLook greenWatermark = new WatermarkLook { color = new Color(0.35f, 1f, 0.45f, 0.45f) };
@@ -327,8 +363,12 @@ public class GridView : MonoBehaviour
     private WaitForSeconds waitWinPulse;
     private WaitForSeconds waitWildWindUp;
     private WaitForSeconds waitShatteringStep;
-    private WaitForSeconds waitLightningStep;
-    private WaitForSeconds waitLightningHold;
+    // The bolts' frame loop while they show; the directions, in lightningBolts' order (rows count down).
+    private Coroutine lightningRoutine;
+    private static readonly Vector2Int[] DiagonalSteps =
+    {
+        new Vector2Int(1, 1), new Vector2Int(-1, 1), new Vector2Int(1, -1), new Vector2Int(-1, -1),
+    };
     private WaitForSeconds waitPhaseTotalLead;
     private WaitForSeconds waitCellNumberFade;
     // The phase total on show (its hold and shrink), when it appeared (-1: none), its own scale.
@@ -377,8 +417,6 @@ public class GridView : MonoBehaviour
         waitTransform = new WaitForSeconds(persistingTransformDuration);
         waitWildWindUp = new WaitForSeconds(isQuickSpinMode ? wildWindUpQuick : wildWindUp);
         waitShatteringStep = new WaitForSeconds(isQuickSpinMode ? shatteringSpreadStepQuick : shatteringSpreadStep);
-        waitLightningStep = new WaitForSeconds(isQuickSpinMode ? shockingLightningStepQuick : shockingLightningStep);
-        waitLightningHold = new WaitForSeconds(isQuickSpinMode ? shockingLightningHoldQuick : shockingLightningHold);
         waitPhaseTotalLead = new WaitForSeconds(phaseTotalLead);
         waitCellNumberFade = new WaitForSeconds(isQuickSpinMode ? cellNumberFadeQuick : cellNumberFade);
     }
@@ -511,6 +549,7 @@ public class GridView : MonoBehaviour
         StyleCellNumbers();
         isConfigured = true;
         BuildWatermarkLayer();
+        HideLightning();
     }
 
     // The wiring against the init's size: one error listing everything that is off.
@@ -1098,56 +1137,81 @@ public class GridView : MonoBehaviour
         while (Time.time < until && !isSlamStopRequested) yield return null;
     }
 
-    // One wild's turn (owner, 2026-12-19): it stops shaking and winds up (its blast frames, if any, and
-    // the x10 / x100 of the cells it pays), then it and its pattern burst — by the server's pattern:
+    // One wild's turn (owner, 2026-12-19): it stops shaking and winds up (its kind's explosion frames up
+    // to the blast, or the pop and its blast frames, if any; and the x10 / x100 of the cells it pays),
+    // then it and its pattern burst — by the server's pattern:
     //   adjacent8 (Unstable, Persisting): all at once;
     //   rowAndColumn (Shattering): spreading outward, one step out every shatteringSpreadStep;
-    //   diagonals (Shocking): the lightning runs out along the diagonals covering each cell, holds,
-    //   then all burst together.
-    // The meter is told as the burst starts. A wild that stays (a Persisting Wild not spent) goes back to
-    // the board after. After STOP: no waits, everything at once.
+    //   diagonals (Shocking): a bolt along every diagonal from the wild to the board's edge, all at
+    //   once (the references), the cells it will break turning green; it holds, then all burst together.
+    // The meter is told as the burst starts. A wild that stays (a Persisting Wild not removed) goes back
+    // to the board after; with explosion frames it plays the blast and comes back whole first. After
+    // STOP: no waits, everything at once.
     private IEnumerator BurstWild(PayPhase phase, Action<PayPhase> onPhaseDestroyed)
     {
         WildCell wild = phase.Wild;
         GridPosition wildPos = wild.Position;
         bool wildStays = !PhaseDestroys(phase, wildPos);
 
-        // The wind-up
+        // The wind-up: the kind's explosion frames up to the blast (its column drawn over the others,
+        // so the blast covers the cells around it), or the pop and the optional blast
+        WildExplosionFrames explosion = GetWildExplosion(wild.Kind);
+        float explosionFps = explosion != null ? ExplosionFps(explosion) : GemFrameFps;
+        string pattern = phase.Pattern ?? string.Empty;
+        bool spreads = pattern == "rowAndColumn" || (pattern.Length == 0 && wild.Kind == WildKind.Shattering);
+        bool lightning = pattern == "diagonals" || (pattern.Length == 0 && wild.Kind == WildKind.Shocking);
         CellView wildSlot = ShowSlot(wildPos);
-        if (wildSlot != null) wildSlot.PlayWindUp(isQuickSpinMode ? wildWindUpQuick : wildWindUp);
-        PlayWildBlast(wild);
+        if (explosion != null)
+        {
+            if (wildSlot != null)
+            {
+                BringColumnToFront(wildPos.Column);
+                wildSlot.PlayWildCharge(explosion.frames, explosion.blastStart, explosionFps, explosion.frameScale);
+            }
+        }
+        else
+        {
+            if (wildSlot != null) wildSlot.PlayWindUp(isQuickSpinMode ? wildWindUpQuick : wildWindUp);
+            PlayWildBlast(wild);
+        }
         for (int i = 0; i < phase.Cells.Count; i++) ShowCellMultiplier(phase.Cells[i]);
-        if (!isSlamStopRequested) yield return waitWildWindUp;
 
-        onPhaseDestroyed?.Invoke(phase);
+        // With lightning, the frames' cue frame brings it in, partway through the charge (no cue: after it)
+        int cue = lightning && explosion != null && explosion.cueFrame > 0 && explosion.cueFrame < explosion.blastStart ? explosion.cueFrame : 0;
+        if (explosion != null) yield return WaitUnlessSlammed((cue > 0 ? cue : explosion.blastStart) / explosionFps);
+        else if (!isSlamStopRequested) yield return waitWildWindUp;
 
         // The pattern's cells, nearest first (the wild itself, when spent, is at distance 0)
         wildCellsScratch.Clear();
         for (int i = 0; i < phase.Cells.Count; i++) wildCellsScratch.Add(phase.Cells[i].Position);
         wildCellsScratch.Sort((a, b) => DistanceFrom(wildPos, a).CompareTo(DistanceFrom(wildPos, b)));
 
-        string pattern = phase.Pattern ?? string.Empty;
-        bool spreads = pattern == "rowAndColumn" || (pattern.Length == 0 && wild.Kind == WildKind.Shattering);
-        bool lightning = pattern == "diagonals" || (pattern.Length == 0 && wild.Kind == WildKind.Shocking);
-
         if (lightning)
         {
-            // The lightning runs out from the wild, one diagonal step at a time, covering each cell
-            int reached = 0;
+            // The bolts, all at once, and the cells they will break turn green; they hold, then go as
+            // everything bursts
             for (int i = 0; i < wildCellsScratch.Count; i++)
             {
                 GridPosition pos = wildCellsScratch[i];
-                int distance = DistanceFrom(wildPos, pos);
-                if (distance == 0) continue;
-                if (distance > reached)
-                {
-                    if (reached > 0 && !isSlamStopRequested) yield return waitLightningStep;
-                    reached = distance;
-                }
+                if (DistanceFrom(wildPos, pos) == 0) continue;
                 CellView slot = ShowSlot(pos);
-                if (slot != null) slot.PlayCharge(shockingTint, shockingLightningFrames);
+                if (slot != null) slot.PlayCharge(shockingTint);
             }
-            if (!isSlamStopRequested) yield return waitLightningHold;
+            ShowLightning(wildPos);
+            float hold = cue > 0
+                ? (explosion.blastStart - cue) / explosionFps
+                : (isQuickSpinMode ? shockingLightningHoldQuick : shockingLightningHold);
+            yield return WaitUnlessSlammed(hold);
+            HideLightning();
+        }
+
+        onPhaseDestroyed?.Invoke(phase);
+
+        // A wild that stays isn't one of its pattern's cells: it plays its blast and comes back whole.
+        // One that goes breaks up with its frames as it bursts (BurstCell).
+        if (explosion != null && wildStays && wildSlot != null)
+        {
+            wildSlot.PlayWildBlastAndReturn(explosion.frames, explosion.blastStart, explosion.stayLast, explosionFps, explosion.frameScale, explosion.stayReturnScale, wildStayReturnDuration);
         }
 
         // The wild's total appears with its burst
@@ -1163,12 +1227,16 @@ public class GridView : MonoBehaviour
                 int distance = DistanceFrom(wildPos, pos);
                 if (current >= 0 && distance > current && !isSlamStopRequested) yield return waitShatteringStep;
                 current = distance;
-                BurstCell(pos, CellWin(phase, pos));
+                BurstCell(pos, CellWin(phase, pos), distance == 0 ? explosion : null);
             }
         }
         else
         {
-            for (int i = 0; i < wildCellsScratch.Count; i++) BurstCell(wildCellsScratch[i], CellWin(phase, wildCellsScratch[i]));
+            for (int i = 0; i < wildCellsScratch.Count; i++)
+            {
+                GridPosition pos = wildCellsScratch[i];
+                BurstCell(pos, CellWin(phase, pos), pos.Matches(wildPos) ? explosion : null);
+            }
         }
 
         yield return WaitForPhaseEnd();
@@ -1177,8 +1245,9 @@ public class GridView : MonoBehaviour
     }
 
     // A destroyed cell: its slot plays the burst and keeps showing the cell's win (the server's, if
-    // any) until the screen's end; its item goes back to the column's buffer.
-    private void BurstCell(GridPosition pos, double win)
+    // any) until the screen's end; its item goes back to the column's buffer. explosion: the cell is a
+    // wild that goes, and breaks up with its kind's explosion frames from the blast on.
+    private void BurstCell(GridPosition pos, double win, WildExplosionFrames explosion = null)
     {
         CellView slot = ShowSlot(pos);
         if (slot != null)
@@ -1187,7 +1256,11 @@ public class GridView : MonoBehaviour
             int symbol = boardSymbols[pos.Column, pos.Row];
             Sprite[] gemFrames = GetGemFrames(symbol);
             // The penguin leaves for the tree instead (GameManager flies it from here)
-            if (onPenguinLeaves != null && symbol == bonusSymbolId && bonusSymbolId >= 0)
+            if (explosion != null)
+            {
+                slot.PlayBreakAnimation(explosion.frames, explosion.blastStart, ExplosionFps(explosion), explosion.frameScale, cachedOnSlotBurst, win);
+            }
+            else if (onPenguinLeaves != null && symbol == bonusSymbolId && bonusSymbolId >= 0)
             {
                 slot.PlayLeave(cachedOnSlotBurst, win);
                 if (TryGetCellOnScreen(pos, out Vector3 centre, out float height)) onPenguinLeaves(centre, height);
@@ -1599,6 +1672,7 @@ public class GridView : MonoBehaviour
 
     private void HideAllSlots()
     {
+        HideLightning();
         ClearCellNumbers();
         HidePhaseTotal();
         if (slots == null) return;
@@ -1635,6 +1709,112 @@ public class GridView : MonoBehaviour
             if (phase.Cells[i].Position.Matches(pos)) return true;
         }
         return false;
+    }
+
+    // The wild kind's explosion frames, or null if it has none (or too few to reach its blast).
+    private WildExplosionFrames GetWildExplosion(WildKind kind)
+    {
+        int k = (int)kind;
+        if (wildExplosionFrames == null || k < 0 || k >= wildExplosionFrames.Length) return null;
+        WildExplosionFrames explosion = wildExplosionFrames[k];
+        if (explosion == null || explosion.frames == null || explosion.blastStart <= 0 || explosion.frames.Length <= explosion.blastStart) return null;
+        return explosion;
+    }
+
+    // A wild kind's explosion frames' speed: the gems' (normal or quick), times the kind's.
+    private float ExplosionFps(WildExplosionFrames explosion)
+    {
+        return Mathf.Max(1f, GemFrameFps * Mathf.Max(0.01f, explosion.speed));
+    }
+
+    // The green lightning: a bolt from the wild's centre along each diagonal that has a cell, its head
+    // on the wild, stretched so head to tail runs along the board's diagonal for lightningReach steps
+    // (the art's bolt is a little steeper than the board's diagonal), mirrored for each direction; the
+    // layer's mask cuts it at the board's edge. The frames loop until HideLightning.
+    private void ShowLightning(GridPosition wildPos)
+    {
+        if (lightningLayer == null || lightningBolts == null || lightningFrames == null || lightningFrames.Length == 0 || lightningFrames[0] == null) return;
+        if (columns < 2 || rows < 2) return;
+
+        Rect art = lightningFrames[0].rect;
+        float artDx = Mathf.Abs(lightningTail.x - lightningHead.x) * art.width;
+        float artDy = Mathf.Abs(lightningTail.y - lightningHead.y) * art.height;
+        if (artDx <= 0f || artDy <= 0f) return;
+
+        // One diagonal step on the board, in the layer's units
+        Vector3 a = lightningLayer.InverseTransformPoint(HomeWorld(0, 0));
+        Vector3 b = lightningLayer.InverseTransformPoint(HomeWorld(1, 1));
+        float reach = Mathf.Max(0.1f, lightningReach);
+        var size = new Vector2(art.width * reach * Mathf.Abs(b.x - a.x) / artDx, art.height * reach * Mathf.Abs(b.y - a.y) / artDy);
+        Vector3 centre = HomeWorld(wildPos.Column, wildPos.Row);
+
+        for (int i = 0; i < DiagonalSteps.Length && i < lightningBolts.Length; i++)
+        {
+            Vector2Int step = DiagonalSteps[i];
+            bool reaches = InBoard(wildPos.Column + step.x, wildPos.Row + step.y);
+            Image bolt = lightningBolts[i];
+            if (bolt == null) continue;
+            bolt.enabled = reaches;
+            if (!reaches) continue;
+
+            // The art runs right and down (rows count down): mirrored for left, and for up
+            RectTransform rt = bolt.rectTransform;
+            rt.pivot = lightningHead;
+            rt.sizeDelta = size;
+            rt.localScale = new Vector3(step.x, step.y, 1f);
+            rt.position = centre;
+            bolt.sprite = lightningFrames[0];
+        }
+
+        if (lightningRoutine != null) StopCoroutine(lightningRoutine);
+        lightningRoutine = StartCoroutine(LoopLightning());
+    }
+
+    private IEnumerator LoopLightning()
+    {
+        float fps = Mathf.Max(1f, lightningFps);
+        float elapsed = 0f;
+        int shown = 0;
+        while (true)
+        {
+            yield return null;
+            elapsed += Time.deltaTime;
+            int index = (int)(elapsed * fps) % lightningFrames.Length;
+            if (index == shown) continue;
+            shown = index;
+            for (int i = 0; i < lightningBolts.Length; i++)
+            {
+                if (lightningBolts[i] != null && lightningBolts[i].enabled) lightningBolts[i].sprite = lightningFrames[index];
+            }
+        }
+    }
+
+    private void HideLightning()
+    {
+        if (lightningRoutine != null)
+        {
+            StopCoroutine(lightningRoutine);
+            lightningRoutine = null;
+        }
+        if (lightningBolts == null) return;
+        for (int i = 0; i < lightningBolts.Length; i++)
+        {
+            if (lightningBolts[i] != null) lightningBolts[i].enabled = false;
+        }
+    }
+
+    // The animation layer has one parent per column, so a slot is drawn over the columns before its
+    // own only. A wild's blast reaches past its cell: its column goes last, over every other.
+    private void BringColumnToFront(int column)
+    {
+        if (slots == null || column < 0 || column >= columns) return;
+        for (int r = 0; r < rows; r++)
+        {
+            if (slots[column, r] == null) continue;
+            Transform parent = slots[column, r].transform.parent;
+            if (parent != null) parent.SetAsLastSibling();
+            return;
+        }
     }
 
     // An activated wild's blast, by its kind (wildBlastFrames; none wired: no blast).
@@ -1773,7 +1953,9 @@ public class GridView : MonoBehaviour
 
     #region Watermarks
 
-    // One image per cell and colour on the watermark layer, all off, each the size of the cell's item.
+    // One image per cell and colour on the watermark layer, all off, each the size of the cell's item
+    // times watermarkScale. A cell under two colours shows the last one made over the other (Green over
+    // Pink over Blue; owner, 2026-12-24: one colour showing is fine for now).
     private void BuildWatermarkLayer()
     {
         for (int i = 0; i < watermarkObjects.Count; i++)
@@ -1791,7 +1973,7 @@ public class GridView : MonoBehaviour
         {
             for (int r = 0; r < rows; r++)
             {
-                Vector2 size = boardColumns[c].cells[r].rectTransform.rect.size;
+                Vector2 size = boardColumns[c].cells[r].rectTransform.rect.size * Mathf.Max(0.01f, watermarkScale);
                 for (int k = 0; k < WatermarkColourCount; k++)
                 {
                     WatermarkLook look = LookFor(k);
@@ -1816,7 +1998,7 @@ public class GridView : MonoBehaviour
     }
 
     // Shows exactly these watermarks (null: none). A cell that keeps its colour doesn't flicker; two
-    // colours on one cell both show, one over the other.
+    // colours on one cell are both on, the later one drawn over the other.
     private void ApplyWatermarks(List<WatermarkCell> marks, bool instant)
     {
         if (watermarkImages == null) return;

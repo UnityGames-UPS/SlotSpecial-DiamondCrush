@@ -9,16 +9,17 @@ blocked or decided. If the two disagree, trust `ToDo.md`.
 
 ---
 
-## Diamond Crush — the conversion in progress (updated 2026-12-21)
+## Diamond Crush — the conversion in progress (updated 2026-12-24)
 
 This project is **Aladdin's Treasure's client (SL-AT) being converted to Diamond Crush** (game id
 `SL-DCR`). The code conversion began 2026-12-09. **The base game's
 code is Diamond Crush's**: the backend is bound (the result filter, the `game:init`, the `result`,
-the opening board, the result log), and the board (`GridView` / `CellView`), the spin logic and the
-meter (`MeterView`) are built (§4, §5). **The board is in the scene** (built and wired 2026-12-15 with
-`Tools > SL-DCR > Board Setup`). **Still AT's:** the free games' presentation (deferred by the owner
-until the base game works — `FreeGames.md`), and AT's reel code, frames and orbs, which stay until
-they are removed last.
+the opening board, the result log), and the board (`GridView` / `CellView`), the spin logic, the
+screen's look (§5) and the meter (`MeterView`) are built (§4, §5). **The board is in the scene**
+(since 2026-12-15). **The free games are built** (2026-12-24: the Bonus tree, the penguins' flight,
+the flow and the screens — §6, `FreeGames.md`). **AT's code is removed** (2026-12-24) except
+`SlotView` and its tap handler, kept for reuse in a reel game (owner), and the few AT pieces still
+used (the file tree in §1 marks them "(AT)").
 
 Diamond Crush is a **different kind of game**: a 6 × 6 **cascading** match game, not a reel slot.
 Matching groups are destroyed, the symbols above fall, new symbols fall in, and that repeats until a
@@ -347,8 +348,6 @@ Assets/SL-DCR/Scripts/
 │   ├── UIManager.cs         buttons, panels, popups, autoplay, the win box, jackpots     (~1850)
 │   ├── AudioManager.cs      every cue, one method per cue                                 (~420)
 │   └── PopupManager.cs      connection / error / exit popups                (~720, PROTECTED)
-├── Editor/                  local editor tooling, gitignored
-│   └── BoardSetup.cs        Tools > SL-DCR > Board Setup: builds, wires and checks the board (ToDo, "The base game")
 ├── Feature/                 the free games' views
 │   ├── FeaturePopupView.cs  Diamond Crush's free-games screens (§6)
 │   └── FreeGameView.cs      (AT) transition, background swap, top panel — kept for the background change
@@ -534,13 +533,10 @@ kept): every value came out as above, and no error was logged.
   `ParseWatermarkColour` read the names, for the result too.
 - `freeGames` → `freeGamesEnabled`, `freeGamesMinBonus`, `freeGamesAwards` (Bonus count → games),
   `freeGamesExtraAbove` / `freeGamesExtraPerBonus`; its `bonusSymbolId` is only cross-checked.
-- **(AT) fields kept for AT's code until ToDo's "Last: remove AT's code"**, set so that code stays idle:
+- **(AT) fields kept for `SlotView`** (kept for reuse, owner; on no object), set so it would stay idle:
   `wildSymbolId` -1, `freeSpinsSymbolId` -1 (no BlueOrb anticipation or loops), the wild-reel lists
   and `freeGamesExcludedSymbolIds` empty, `paylines` empty. (AT's `scatterSymbolId` is gone: only
   the opening board read it.)
-- **What still breaks:** AT's reels are 5 × 3 in the scene, so `SlotView.SetInitialMatrix` refuses
-  the 6 × 6 opening board and the reels keep the scene's symbols (accepted by the owner until the
-  board is ported).
 
 ### `result` — Diamond Crush (eight mock spins captured 2026-12-04 / 07, bound 2026-12-09)
 
@@ -730,7 +726,7 @@ box, free-games plumbing) keeps working (owner):
 - **`freeGames`** → `FreeGamesData`: `triggered`, `awarded`, `inFreeGames`, `remaining`, `total`,
   `played`, `totalWin` (= `totalFreeGamesWin`); for AT's code, `isCompleted` = the block is there
   and `inFreeGames` is false, `totalAwarded` = `total`, and no frames.
-- **(AT) kept until ToDo's "Last: remove AT's code":** `resultMatrix` = the END board as `[col][row]` lists (what AT's
+- **(AT) kept for `SlotView`** (kept for reuse, owner): `resultMatrix` = the END board as `[col][row]` lists (what AT's
   reels land on), `lineWinAmount` = `payload.winAmount`, `winLines` empty.
 - **Not bound:** each step's flattened `destroyed` (it repeats the pay steps' cells).
 - **Checked** by running the converter on all 23 results of log 2 and comparing its output with
@@ -762,7 +758,8 @@ identify specials by a stable field, not a name; a missing feature id logs and r
 This is the spine of the game. Everything else hangs off it. **Since 2026-12-09 it is Diamond
 Crush's**: no reels spin — as in Sweet Bonanza, nothing moves until the result is in,
 then the old board drops out, the first screen drops in, and every screen plays in turn. The shell
-around it (buttons, autoplay, the big win, the free-games plumbing) is AT's.
+around it (buttons, autoplay, the big win, the feature session) is AT's; the free games on it are
+Diamond Crush's (2026-12-24).
 
 ```
 UIManager button press
@@ -782,8 +779,8 @@ UIManager button press
              └─ MeterView.ResetMeter()   the last cascade is over: the meter empties
   └─ OnBoardSettled()                   stop the spin loop sound; take the server's balance
      └─ PresentSpinOutcome()
-          ├─ (AT) in the free games: PlayFreeGame() — then the next game or PlayFreeGamesEnd()
-          ├─ (AT) a free-games trigger: PlayFreeGamesTrigger() — takes the game over until COLLECT
+          ├─ in the free games: PlayFreeGame() — then the next game or PlayFreeGamesEnd()
+          ├─ a free-games trigger: PlayFreeGamesTrigger() — takes the game over until TAKE
           ├─ win:    the win box gets grandTotalWin (OnBoardSettled, then UIManager.OnSpinStopping /
           │          OnSpinCompleted) — it has been stepping up phase by phase on the way;
           │          a big win (win / bet ≥ the threshold) opens the popup
@@ -809,22 +806,22 @@ gone — there are no reels to keep turning.
 `WinSequence.mp4`): as each pay phase bursts, `GameManager.OnPayPhaseDestroyed` adds the phase's
 `Win` (the server's) and shows it — "GOOD LUCK!" → 0.16 → 0.30 → 0.68. Once the board settles
 (`OnBoardSettled`) it shows the server's `grandTotalWin`, logging a warning if the two differ (they
-match on every game of log 2). No count-up. **The free games keep AT's win box** (the round's total,
-counted up as each game ends) until they are reworked.
+match on every game of log 2). No count-up. **In the free games** it is the round's running total: 0 at the first
+game, stepping up phase by phase, landing on the server's `totalWin` at each game's end.
 
 **Where things hook in:**
 - **Anything that alters the board** before the outcome is presented goes in `SpinRoutine` after the
   screens, before `OnBoardSettled`. The wilds' / watermarks' effects (ToDo, "Animations — the screen's look") play inside the
   screens, in `GridView`; the meter follows each pay phase through `GridView`'s callback (§5).
-- **A feature that takes the game over** (AT's trigger) does it once with `BeginFeatureSession`:
-  ShowingWin, autoplay parked, buttons locked, Spin greyed, and the spin closed out — `lastResult`
-  nulled, so START's `StartSpin` can't hand it to `ProcessSpinResult`. It hands the game back at its
+- **A feature that takes the game over** (the free games' trigger) does it once with
+  `BeginFeatureSession`: ShowingWin, autoplay parked, buttons locked, Spin greyed, and the spin closed
+  out — `lastResult` nulled, so a later `StartSpin` can't hand it to `ProcessSpinResult`. It hands the game back at its
   end.
-- **(AT) Each free game** plays its board like any game, then is presented from `PresentSpinOutcome`
-  by `PlayFreeGame`, which itself requests the next game — the free games never go through
+- **Each free game** plays its board like any game (the meter, the penguins, the win box stepping
+  up), then is presented from `PresentSpinOutcome` by `PlayFreeGame` (the server's total, a
+  retrigger, then the next game on its own, `StartNextFreeGame`) — the free games never go through
   `OnWinAnimationComplete` / `ProcessSpinResult`. The round ends on the server's flag, never on a
-  count. Its presentation is still AT's (frames, orbs, the trigger board put back on `SlotView`) —
-  Diamond Crush's is `FreeGames.md` (ToDo, "The free games").
+  count; `PlayFreeGamesEnd` shows the total and waits for TAKE. The screens: §6.
 - **Checked** (without Unity) by replaying what `GridView` does to its cells over all 23 games of
   log 2: 248 screens, 1 042 pay phases — every cell a phase pulses or destroys is on the board, every
   fall starts from a cell, no refill lands on one, and the board after each screen is the server's.
@@ -844,8 +841,7 @@ end.
 Sweet Bonanza (2026-12-09); reworked the next day to the owner's layout — **a fixed set of items
 placed in the scene and wired by hand, with a separate animation layer**, as Aladdin's Treasure is
 built. Nothing is created at runtime but the watermark images. **The scene's board was built and
-wired on 2026-12-15** with `Tools > SL-DCR > Board Setup` (`Scripts/Editor/BoardSetup.cs`, local:
-`Scripts/Editor` is gitignored), placed from the owner's mock (`ToDo.md`, "The base game").
+wired on 2026-12-15**, placed from the owner's mock (`ToDo.md`, "The base game").
 
 **The pieces:**
 - **The board:** per column (`boardColumns`), its **visible items** — plain `Image`s, one per row,
@@ -859,7 +855,12 @@ wired on 2026-12-15** with `Tools > SL-DCR > Board Setup` (`Scripts/Editor/Board
   underneath hidden. A slot is placed over its cell when it shows. Win animation: **Spine first**
   (`symbolSpines`, an optional `Spine` child on the slot), **then frames** (`symbolWinFrames`),
   **then the still sprite** — both paths kept (owner), though Diamond Crush plans no Spine.
-- **The watermark layer** under the board: one image per cell and colour, made at runtime.
+- **The watermark layer** under the board: one image per cell and colour, made at runtime. Each
+  colour's look (`blueWatermark` / `pinkWatermark` / `greenWatermark`: a sprite and a colour) is the
+  tile in `Graphics/Watermarks` (Blue the blue one, **Pink the purple one** — the rules page's
+  "PURPLE WATERMARK" — Green the cyan one), plain white and opaque. The tiles are drawn **`watermarkScale` (1.34)** times the cell's item — 130 on
+  the 97 cells — behind the gem, framing it (2026-12-24). A cell under two colours shows the later
+  one (Green over Pink over Blue; owner, 2026-12-24: fine for now).
 - **The size comes from the init.** `Configure` checks the wiring against it — 6 columns, each with
   6 visible items, a buffer of at least 6 and 6 slots, the items under one parent, the cells top
   first — and if anything is off it logs every problem in one error and **no board plays**.
@@ -880,7 +881,8 @@ target look differs (next section):**
 2. **each pay phase in turn**, on the slots: the groups (every group cell, wilds included), the Pink
    watermark, each explosion (its wild and cells) pulse, the phase's win over its middle cell, the
    server's ×10 / ×100 on the cells that pay it (`DestroyedCell.Multiplier`), an explosion's wild's
-   **blast** (`wildBlastFrames`, optional); the cells that stay go back to the board; the phase's
+   **blast** (`wildBlastFrames`, optional; or its kind's explosion frames, `wildExplosionFrames`,
+   below); the cells that stay go back to the board; the phase's
    cells **burst** and their items go back to the column's buffer; `onPhaseDestroyed` is told (the
    meter, §"MeterView");
 3. **explosions that destroyed nothing** (no pay phase): the wild pulses and blasts;
@@ -935,7 +937,7 @@ turns) still hold: the screen's order is unchanged.
 |---|---|---|
 | **Unstable (pink)** | the 8 around it — up, down, left, right and the diagonals, one cell out | **all at the same time** |
 | **Shattering (blue)** | its whole row and column | **the burst spreads outward from the wild**: the nearest cells first, the farthest last — each step out starts **about 0.2 s** after the one before |
-| **Shocking (green)** | its diagonals in all 4 directions, to the board's edge (2 directions from an edge, 1 from a corner) | **green lightning** runs out along every diagonal and covers each gem it will break; **then they all burst together** |
+| **Shocking (green)** | its diagonals in all 4 directions, to the board's edge (2 directions from an edge, 1 from a corner) | **green lightning** along every diagonal (all at once in both references — owner, 2026-12-24: all at once) and covers each gem it will break; **then they all burst together** |
 
 **A wild pair — the Pink watermark, as seen in the reference video (owner, 2026-12-19):**
 1. **At the start of the screen**, a pink (Unstable) and a blue (Shattering) wild side by side get an
@@ -974,8 +976,12 @@ spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-
   0.68, stepping up by each phase's total as it shows (no count-up seen). See ToDo, "A running win".
 - **The green lightning** is a line along each diagonal from the wild to the board's edge, **all
   four at once** (not growing cell by cell), held ~0.33 s, then the wild and its cells burst. So it
-  wants a beam image per diagonal rather than frames per cell; `shockingLightningStep` set to 0
-  comes closest meanwhile.
+  wants a beam image per diagonal rather than frames per cell — built that way 2026-12-24 (below).
+  The free-games reference (`DiamondCrushFreeGamesReference (1).mp4`, 25.0–26.0 s, read at 15 fps
+  2026-12-24) shows the same: the green wild charges with arcs ~0.4 s after the groups burst; the
+  bolts come in all at once from its centre to the board's edge (a short diagonal gets a short bolt,
+  the same thickness, cut at the edge) as the wild turns white; the cells under them look green; they
+  hold ~0.5 s; then the wild shatters and its cells break together, with the phase's total.
 - **Timing of the two screens:** board lands → groups glow (1.0 s each) → total + burst → (wild) →
   numbers fade → fall → next screen.
 
@@ -995,13 +1001,13 @@ spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-
 **What the code does today, against this:**
 - **The gems' frames (2026-12-23, owner: "use the frames for the glow too"; `GridView.symbolGlowBreakFrames`,
   `CellView.PlayGlowFrames` / `PlayBreakAnimation`).** Each gem folder under
-  `Graphics/Animations/DiamondCrush` holds 42 frames, 400×400: 0–15 the gem swells (1.23×) and
+  `Graphics/Animations/DiamondCrush/SlotIcons` holds 42 frames, 400×400: 0–15 the gem swells (1.23×) and
   brightens with a soft halo in its own colour, 15–25 it shrinks back, 25–34 it rests, **35–41 it
   shatters** and the shards fade (41 is empty). They are the reference's glow and break: the 1.10× →
   1.36× swing measured in the video is the frames' own swell (1.36 / 1.10 = 1.23), and its break lasts
-  7 frames at 30 fps. Filled by id by BoardSetup's **"Set the gems' glow and break frames"** (ids 0–8;
-  the wilds have no break frames, the penguin is Spine, the Persisting Wild's 74 frames are something
-  else). **The glow:** a group's gems play frames 0 to `gemBreakStart` − 1 once at **`gemFrameFps`**
+  7 frames at 30 fps. By id (ids 0–8;
+  the wilds have no break frames, the penguin is Spine, the Persisting Wild's 74 frames are its
+  explosion, below). **The glow:** a group's gems play frames 0 to `gemBreakStart` − 1 once at **`gemFrameFps`**
   (30; quick 60, so the same frames in the half-length quick glow) and are cut back to the still at
   `glowPerGroup`, as below. **The burst:** each gem plays frames `gemBreakStart` (35) to the end, its
   number popping in underneath a frame in, then its image goes; the glass burst
@@ -1014,7 +1020,7 @@ spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-
   with a Mask, Show Mask Graphic off, saved off; `CellView.glowShape` / `glowMask`) shows the gem's
   **still sprite** — no halo; masking with the frames themselves would tint the whole faint halo, out
   to the frame's edge — scaled each frame to cover the frame's gem (`SymbolFrames.shapeScales`,
-  measured from the PNGs' solid parts by BoardSetup; ~0.90 at rest to ~1.01 at the orange's peak),
+  measured from the PNGs' solid parts; ~0.90 at rest to ~1.01 at the orange's peak),
   and **`GlowWhite`** under it is tinted the gem's `symbolGlowColors` entry, its alpha following the
   swell: 0 at rest, `glowPeakAlpha` (0.5) at the largest frame. The first version's Mask on
   `SymbolImage` is gone; the code glow below (scale + tint, for symbols without frames) uses
@@ -1040,7 +1046,7 @@ spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-
   with the first. A wild in a group glows with it, then waits shaking. After STOP: no glows, no waits.
   **The brightening — in the gem's own colour, not white:** a **`Mask`** on the cell prefab's
   `SymbolImage` (`CellView.symbolMask`, Show Mask Graphic on, saved **disabled**) and a child Image
-  (`CellView.glowWhite`, stretched to fill, saved off; added by BoardSetup's "Add the glow"). While a
+  (`CellView.glowWhite`, stretched to fill, saved off). While a
   cell glows the mask is on and the child is tinted the symbol's **`GridView.symbolGlowColors`** entry
   (by id, like the sprites: a light version of the gem's colour) with its alpha following the swing —
   clear at 1.10×, **`glowPeakAlpha`** (0.5) at 1.36×; at the cut both go off again (a Mask costs draw
@@ -1058,18 +1064,51 @@ spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-
   it and its pattern burst by the server's `pattern`:
   `adjacent8` (Unstable, Persisting) **all at once**; `rowAndColumn` (Shattering) **outward from the
   wild**, one step out every `shatteringSpreadStep` (0.2 s; quick 0.08 s); `diagonals` (Shocking)
-  **the lightning runs out** one diagonal step every `shockingLightningStep` (0.05 s; quick 0.02 s),
-  each cell it reaches turning `shockingTint` (green) with `shockingLightningFrames` over it when
-  wired, holds `shockingLightningHold` (0.3 s; quick 0.12 s), then **all burst together**. Then
+  **the lightning, all at once** (2026-12-24, below): its cells turn `shockingTint` (green), the bolts
+  hold (from the explosion frames' cue to their blast; without frames `shockingLightningHold`, 0.3 s;
+  quick 0.12 s), then **all burst together**. The meter is told as the pattern bursts (after the
+  lightning). Then
   `explodeDuration` before the next wild. A wild that stays (a Persisting Wild not spent) goes back
-  to the board. After STOP: no waits. A wild whose explosion destroys nothing still shakes, then
+  to the board. After STOP: no waits.
+  **A wild kind with explosion frames (2026-12-24; `GridView.wildExplosionFrames` by kind; the
+  Shocking and Persisting Wilds' so far)** plays them in
+  place of the pop and `wildBlastFrames`: its slot's column goes last on the animation layer (one
+  parent per column, so the blast draws over the neighbouring cells), frames 0 to `blastStart` − 1
+  are the **charge** (`CellView.PlayWildCharge`, at `gemFrameFps` times the kind's `speed`), its pattern bursts on the
+  **blast** (`blastStart`). **A wild that stays** (not in its own phase's cells: a Persisting Wild not
+  on the bottom row and in a group) plays the blast to `stayLast`, where the art shows it whole again,
+  then the still wild grows back from `stayReturnScale` over `wildStayReturnDuration`
+  (`PlayWildBlastAndReturn`) and goes back to the board as before. **A wild that goes** breaks up with
+  the rest of the frames (`PlayBreakAnimation` from `blastStart`, its number underneath). The frames'
+  canvas is bigger than the still's with the wild the same pixel size, so the symbol image is scaled
+  by `frameScale` (the frames' canvas over the still's — not measured from the solid parts, whose
+  see-through rims throw it off). **The Persisting Wild's:** `SlotIcons/Wilds/Persisting wild`,
+  74 frames at 800×800 (the still is 400×400, so `frameScale` 2): 0–52 a pink ring charging round the
+  wild, 53–59 the white-pink blast (nearly the whole canvas), 60–61 the wild alone again (0.62 of its
+  size), 62–72 the shards, 73 empty; `blastStart` 53, `stayLast` 61. **The Shocking Wild's**
+  (`SlotIcons/Wilds/Shocking Wild`): 84 frames at 500×500 (`frameScale` 1.25; frame 73 is the still
+  at 1:1, frame 0 a little smaller): 0–40 the wild charging with arcs, 41–72 white, 73 the plain wild,
+  74–82 the shards, 83 empty; `cueFrame` 41 (the lightning comes in), `blastStart` 74, `speed` 2 (the
+  reference's ~0.5 s of lightning: 33 frames at 60 fps). After STOP the charge is skipped.
+  **The bolts (`GridView.ShowLightning`):** `lightningFrames` (`Graphics/Animations/DiamondCrush/Lightning`,
+  16 frames at 1424×1100: one bolt from its bright end at the top left to its tail at the bottom
+  right, crackling in place, looped at `lightningFps` 30) on the four bolts, `lightningBolts` (Images
+  in the scene, switched off: down-right, down-left, up-right, up-left) on `lightningLayer`
+  ("Lightning Layer": a RectMask2D over the board window, right after the animation layer) — all in
+  the scene (owner: not made at runtime).
+  One per diagonal that has a cell
+  (2 from an edge, 1 from a corner), its head (`lightningHead`, measured over the 16 frames) on the
+  wild's centre, mirrored for left and for up, stretched so head to tail (`lightningTail`) runs
+  `lightningReach` (6) diagonal steps along the board's diagonal (the art's bolt is 39°, the board's
+  37°); the mask cuts it at the board's edge, so short and long bolts are the same thickness. They go
+  as the pattern bursts (and with the slots, `HideAllSlots`). The per-cell lightning
+  (`shockingLightningStep`, `shockingLightningFrames`) is gone. A wild whose explosion destroys nothing still shakes, then
   pulses after the pay phases as before. **A wild's pay phase no longer shows its win on a cell**
   (owner: a per-wild total is "ask again later").
 - **Step 3 and the numbers — built (2026-12-22, from `WinSequence.mp4`; `GridView.ShowPhaseTotal`,
   `CellView.PlayExplodeAnimation(…, numberToLeave)`).** **Every pay phase** — the groups, the Pink
   watermark, each wild — shows its `Win` in **`GridView.phaseTotalText`** (a TextMeshPro text over
-  the board's centre, "PhaseTotal" after `GridAnimationLayer` under SlotShed, made and wired by
-  BoardSetup's **"Make the phase total's text"**; unwired: no total). As measured in the video
+  the board's centre, "PhaseTotal" after the Lightning Layer under SlotShed; unwired: no total). As measured in the video
   (2026-12-23): it appears `phaseTotalLead` (0.07 s) before the groups' / watermark's burst (with a
   wild's burst) at **`phaseTotalStartScale`** (0.72×), **grows to full size at an even speed** over
   `phaseTotalGrowTime` (0.5 s; quick 0.25 s), holds `phaseTotalHoldTime` (0.3 s; quick 0.15 s),
@@ -1082,7 +1121,7 @@ spin with two winning screens, 12.5 s at 1920 × 1080; read frame by frame 2026-
   +15, a red outline (190, 30, 15; ~9 px) and a thick light-blue one past it (90, 215, 255; ~27 px
   past the digits) — the material's outline and a centred underlay. The project's TMP fonts have 9 px
   of padding, too little for outlines that wide, so the font is built at start from a TTF
-  (**`phaseTotalSourceFont`**, Roboto Bold by BoardSetup; Liberation Sans Bold would be closer to
+  (**`phaseTotalSourceFont`**, Roboto Bold; Liberation Sans Bold would be closer to
   the video's Arial-like digits if added) with 24 px of padding: `TMP_FontAsset.CreateFontAsset`, a
   dynamic font holding "0123456789.,". No font or material file is made. TextMeshPro's
   "LiberationSans SDF - Drop Shadow" in Resources keeps the Mobile shader's OUTLINE_ON + UNDERLAY_ON
@@ -1102,7 +1141,7 @@ shrinks); each wild's burst shows its own total; the "numbers" are each gem's ow
 between the groups and the wilds — the server's order on every screen, and the rules page: "after
 Matching Groups have been destroyed" — now seen, above; what the "numbers" are: each burst gem's
 value on its cell, or totals); the Green and Blue pairs' tiles and marks (not seen); the Persisting Wild's burst (it has the Unstable pattern —
-the pink look?). **Art:** the green lightning; the gems' glow and break are their frames (above), the
+the pink look?). **Art:** the gems' glow and break are their frames (above), the
 glass burst (`glassEffectFrames`) only a fallback.
 
 ### `MeterView` — the Pay Per Symbol meter (2026-12-10)
@@ -1173,6 +1212,14 @@ and an optional label. A view: it is told which penguins fly and when to empty.
 - **`Clear(onDrained)`** — GameManager calls it as **every game starts**: the penguins vanish (any
   still flying too — their callbacks run, so nothing waits on them), the labels return, the blue
   drains from the top spot down over `drainTime`. **`ResetTree()`**: the same at once.
+- **Silhouettes (2026-12-24, the free-games reference):** the bottom three spots (no label: they
+  award nothing) show the **penguin's silhouette in flat cyan** (0, 206, 253) until a penguin lands
+  there; they come back as the tree empties (`SpotSlot.silhouette`, switched on and off). **In the
+  scene** (owner: not made at runtime): "Penguin Silhouette", first on each such spot's landing
+  point — the penguin sprite as a `Mask` (Show Mask Graphic off) over "Colour", a plain Image in the
+  colour — **all three the same size**, 0.94 of the tallest of their spots' fills (the reference's
+  are equal, ~0.82 of a spot, a little smaller than a landed penguin; Spot 01's box is ~17% shorter
+  in the scene). Colour and size are edited on those objects.
 - **Pace:** quick spin multiplies every timing by `quickFactor`; STOP doesn't reach it.
 - Flying penguins draw on `flightLayer` (empty: the tree itself, which comes after the board in
   `SlotBG`, so they fly over the board, outside its mask). They are pooled runtime Images.
@@ -1186,8 +1233,8 @@ wired). GameManager calls `GridView.HoldFall()` and `BonusTreeView.AddPenguin`, 
 before its fall (on the last screen, before the game ends; a 20 s safety limit). While a tree is
 wired a burst penguin doesn't break: `CellView.PlayLeave` removes its symbol at once and leaves its
 win number. At the game's end the penguins sent are checked against the result's `bonusDestroyed`.
-**In the scene:** Board Setup's "Set up the Bonus tree" puts it on
-`RightScoreTree (1)` and wires its spots, the penguin sprite and `GameManager.bonusTreeView`.
+**In the scene:** it is on `RightScoreTree (1)`, with its spots, the penguin sprite and
+`GameManager.bonusTreeView` wired.
 
 ### `SlotView` — (AT) the reel board, kept for reuse
 
@@ -1229,7 +1276,7 @@ outline, a gap (faintly shaded, `gapShade`) and a thin cyan ring — the ring a 
 behind it drawing an outline, its fill the gap's shade;
 the font built at start from Liberation Sans (90, padding 40) with the face pushed out; each text's
 sizes on its `TextLook`, in canvas units. The left board is the DCRFreeGames art (a placeholder: the
-box with its words and a "0" baked in; BoardSetup covers the "0" and puts the count over it).
+box with its words and a "0" baked in; a `Digit Cover` hides the "0" and the count sits over it).
 "Free Games Awarded" is an image under the count (`gamesLabelImage`; no art yet, hidden while empty). The win box runs the round's total phase by phase (`OnPayPhaseDestroyed`); the
 left board's count drops in `StartSpin`. Timings: `GameManager`'s Free Games Timings and
 `FeaturePopupView`'s fields. **How it looks
@@ -1241,9 +1288,10 @@ block (§3) is smaller than AT's and differently named (`total`, `played`, `rema
 Like AT, the server credits each free game's win at once (the log), so the balance hold below
 still applies.
 
-**(AT) What the code had: Aladdin's Treasure's Free Games Bonus** — no longer called since
-2026-12-24 (its views and `SlotView`'s free-games calls remain until "remove AT's code"). Its spec doc (`ATFreeGamesBonus.md`) has been deleted; what the code does, so
-it can be reused or removed:
+**(AT) What the code had: Aladdin's Treasure's Free Games Bonus** — replaced and removed 2026-12-24,
+except `FreeGameView` (kept for the background change) and `SlotView` (kept for reuse). Its spec doc
+(`ATFreeGamesBonus.md`) has been deleted. What AT's code did, for reference (the `GameManager` names
+below now hold Diamond Crush's flow):
 
 | Part | Where | What |
 |---|---|---|
@@ -1276,13 +1324,12 @@ own), and a single click handler routes on the current
 mode, so what the player sees and what the press does cannot disagree. "Explicit" modes (the feature
 and popup ones) outlive the ordinary spin events and are released only by whoever set them —
 `ReleaseSpinButton` returns to Spin without clearing the win box, where `SetSpinButtonMode(Spin)`
-resets it. (`FeatureTake` / `OnFeatureTakePressed` exist but nothing uses them: AT's COLLECT is the
-popup's own button.)
+resets it. (`FeatureTake` / `OnFeatureTakePressed`: the free games' TAKE after "You Are Awesome!".)
 
 Also here: bet controls, the autoplay panel (opened by holding Spin), the speed cycle
 (Normal → Turbo → Quick Spin), the settings/rules/guide/sound panels, the universal win popup, the
 win box, the balance, and `SetFeatureButtonLock`, which locks everything a feature round forbids —
-START / TAKE, fullscreen and the speed toggle stay live.
+TAKE, fullscreen and the speed toggle stay live.
 
 **The big win.** One tier: a win of `bigWinMultiplierThreshold` × total bet or more (10; serialized,
 and the scene is at 10). The popup plays a Spine (`UIManager.bigWinSpine`, AT's `big_win`, a
@@ -1468,9 +1515,8 @@ until next saved, and Unity ignores it.
 named reference when scanning the scene, and has no persistent `onClick` calls — look for
 `AddListener` in code.
 
-**`.gitignore` paths follow the folders.** The docs are versioned (2026-12-04);
-`Assets/SL-DCR/Scripts/Editor/` (local editor tooling) is ignored. The rules once pointed at an old
-layout and silently stopped matching when the project moved — if folders move again, update
+**`.gitignore` paths follow the folders.** The docs are versioned (2026-12-04). The rules once
+pointed at an old layout and silently stopped matching when the project moved — if folders move again, update
 `.gitignore` with them.
 
 ---
@@ -1490,7 +1536,7 @@ Names from older games that the code still uses. Rename them as the code around 
 - **"Reels"** throughout `SlotView` — Diamond Crush has columns that refill, not spinning reels.
 - **The jackpot button `MiiniButton`** has an extra "i". Harmless — the tier is set in the list.
 - **Older games' text and art still in the scene** (the symbol card's scatter text, "27 WAYS TO WIN",
-  the Guide panel, `Graphics/InfoSlides`, `AudioManager`'s "Aladdin's Treasure" header) and unused
+  the Guide panel, `Graphics/InfoSlides`) and unused
   assets are listed in `ToDo.md` ("The base game", "Last: remove AT's code").
 
 ---
@@ -1505,8 +1551,8 @@ Names from older games that the code still uses. Rename them as the code around 
   The player leaving mid-game is known and deferred (owner, 2026-12-10; same section).
 - **Unused portrait UI** — `PortraitObj`, every paired call site and the portrait fields. Kept on
   purpose (owner).
-- **90 empty `ImageAnimation` components** on cell strips and reel icons that nothing uses — to
-  clear out with AT's code (`ToDo.md`, "Last: remove AT's code").
+- **90 empty `ImageAnimation` components** on cell strips and reel icons that nothing uses — in the
+  owner's optional cleanup (`ToDo.md`, "Last: remove AT's code").
 
 ---
 
@@ -1521,12 +1567,13 @@ Names from older games that the code still uses. Rename them as the code around 
 | `GameManager`'s spin lifecycle and state machine | §4 is the part you do not want to rewrite — the cascade slots into it |
 | `UIManager`'s button-mode machine, autoplay, speed, popups, jackpots, big win | one button, one router |
 | `AudioManager`, `PopupManager`, `SpriteTextFormatter`, `ImageAnimation`, `SpineAnimController` | plumbing |
-| The free-games plumbing (§6) | session takeover, autoplay park, START, balance hold, transition, popups |
+| The free-games plumbing (§6) | session takeover, autoplay park, balance hold (now under Diamond Crush's screens) |
 
 **What was reworked** (2026-12-09 / 10): the wire models (§3); the board — `SlotView`'s reels gave way
-to `GridView` / `CellView` (§5); the spin logic (§4); the meter, which the base never had (§5). **Still
-to do:** the screen's look (§5, "How a screen should look"), the free games (`FreeGames.md`), the info
-page's leftovers, and removing AT's frames, orbs, ways-win walk and BlueOrb rules (`ToDo.md`).
+to `GridView` / `CellView` (§5); the spin logic (§4); the meter, which the base never had (§5). **Since
+then:** the screen's look (§5, "How a screen should look"), the free games (2026-12-24,
+`FreeGames.md`) and the removal of AT's code (2026-12-24; `SlotView` kept). **Still to do:** the wild
+pairs' watermarks and the info page's leftovers (`ToDo.md`).
 
 **Where the board came from.** It was ported from the owner's cascading game *Sweet Bonanza*
 (`SlotBase-SweetBonanza`, a separate project: its `GridView` / `CellView`, pooled cells on a grid with
