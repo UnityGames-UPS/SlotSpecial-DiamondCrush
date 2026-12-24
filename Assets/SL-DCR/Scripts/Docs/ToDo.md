@@ -64,10 +64,8 @@ works), `FreeGames.md` (the free games), this file (what is open).
       `GameManager` (Free Games Timings).
 - [ ] **(owner) The first playtest** — play, check there is no `[InitDataConverter]` error on
       connecting, and send the console log.
-- [ ] **(art) The meter's fills** — still placeholders (a plain built-in sprite, tinted light blue).
-      **(owner)** When the art comes: put the section art in each `Section Fills/Section NN` image (keep
-      it Filled, vertical, from the bottom). The label fonts are in (Done, 2026-12-23).
-- [ ] **(owner) Check the meter in play** — the fill jumping at each burst, the current label's
+- [ ] **(owner) Check the meter in play** — only the sections below the yellow label lit, each whole,
+      in the gradient (`MeterSectionFill.png`); the current label's
       yellow font and breathing, the white font on the others (label size 20 now).
 - [ ] **(owner) Test the Bonus tree** — it is in the scene (`BonusTreeView` on `RightScoreTree (1)`,
       its 8 spots wired). In Play mode, once connected, right-click the `BonusTreeView` component:
@@ -136,9 +134,13 @@ Persisting and Shocking Wilds' explosions (with the lightning), and the wild pai
       Roboto Bold if you add the TTF.
 - [x] **A wild pair and its watermark** — built 2026-12-24 (Done, below), in the scene; the check is in
       Next up.
-- [ ] **The "EXPLODE" tile over both wilds of a pair** at the screen's start (the Pink pair in the
-      reference) — **(art)** none yet; when it comes, it is a small addition (an image per pair over
-      the two wilds). For Green and Blue pairs too?
+- [ ] **The pairs' animations and locks** (owner, 2026-12-24: "the pairs need their animations/locks on
+      them") — the "EXPLODE" tile over both wilds of a pair at the screen's start (the Pink pair in the
+      reference) and whatever marks the pair as locked. **(art)** none yet; when it comes, it is a small
+      addition (an image or animation per pair over the two wilds). For Green and Blue pairs too?
+- [ ] **The Shattering Wild's explosion: a star** (owner, 2026-12-24) — the wild that destroys its row
+      and column shows a star; **(art)** its animation is still to come. It goes in
+      `wildExplosionFrames` [1] like the Persisting and Shocking Wilds'.
 - [ ] **(owner) decide:** the Pink watermark's bursts; the Persisting Wild's
       burst (it has the Unstable pattern — the pink look?) and two like wilds turning into it; on the
       screen after a pair, whether a Blue cell's number shows ×10 and a Green cell glows with its
@@ -194,7 +196,11 @@ free-games settings, each result's `freeGames` block, `isFreeGame`, `bonusDestro
       2026-12-24), the TAKE look, the free games' background (then the background change, decision 11).
 - [ ] **A retrigger** has no reference: it plays like the trigger (the tree empties, the text, the
       count taking the new games) — check it when one comes.
-- [ ] **(art / audio)** the list in `FreeGames.md`.
+- [ ] **(art) The free games' texts** — the art team is making them (owner, 2026-12-24); today's are
+      code-made placeholders.
+- [ ] **Audio** — to be added (owner: later, after the art); the list in `FreeGames.md` for the free
+      games. AT's clips are still wired.
+- [ ] **(art / audio)** the rest of the list in `FreeGames.md`.
 - [ ] **If AT's full-screen transition is reused** (for the background change): `FreeGamesTransition`
       must draw under the bottom and top bars and over CONGRATULATIONS; today it is the last child of
       `SlotBG/FreeGames`, so `FeaturePopupView` draws over it.
@@ -275,6 +281,12 @@ Both sit in `SocketIOManager` (protected). Left as they are; not part of making 
       `lightningTail`, `lightningReach`); the per-cell lightning removed. The bolts are in the scene
       (`Lightning Layer`, four bolts, off); the explosion frames from `SlotIcons/Wilds`, drawn at the
       canvases' ratio.
+- [x] **2026-12-24 — The meter's fill as the reference** (owner: "the gradient PNG, only finished sections
+      lit"). Measured from the free-games reference (the sections below the yellow label turn solid,
+      cyan at the edges to near white in the middle; the current section stays unlit):
+      `MeterView.Draw` lights only the sections below the current one, each whole (all 12 past the last
+      slice); `MeterSectionFill.png` (128 × 8) in `Graphics/GameUI/ScoreTree`, a Sprite, on all 12
+      `Section Fills` in white — in the scene.
 - [x] **2026-12-24 — The wild pairs' watermarks** (owner: "go ahead with your defaults, tiles in the
       scene"; the Pink pair from the reference, Green and Blue the same way). `GridView`'s region
       "Watermarks": one tile per cell in the scene (`watermarkTiles`: a box and its icon tile), the

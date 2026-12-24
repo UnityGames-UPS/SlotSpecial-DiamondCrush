@@ -1166,13 +1166,20 @@ glass burst (`glassEffectFrames`) only a fallback.
 `Managers/MeterView.cs`, driven by `GameManager` (§4). The rules it shows are in "The Pay Per Symbol
 meter" (top of this file). **Wired in the scene on 2026-12-22** (below); its look is placeholder.
 
-- **12 sections, bottom first**, each a `SectionSlot`: a **Filled** image (its fill = the share of
-  the section's slices lit) and an optional value label. The section sizes come from the init
+- **12 sections, bottom first**, each a `SectionSlot`: a **Filled** image (lit whole once the meter
+  has passed the section, otherwise off) and an optional value label. The section sizes come from the init
   (`Configure`); a wired count that differs from the init's is logged.
 - **The slices are the server's**: as each pay phase's cells burst, `GridView` calls back
   (`PlayTumbleStepSequence(step, onPhaseDestroyed)`) and the meter fills up to that phase's
   `meterSlicesAfter` **at once**, then waits there for the next burst — as in the reference (owner,
-  2026-12-23; it used to light slice by slice). A section part-way through shows its share filled.
+  2026-12-23; it used to light slice by slice). **Only the sections it has passed are lit** (the
+  reference, owner 2026-12-24): those below the current one, each whole; the current section stays
+  unlit under its yellow label, however far into it the meter is. Past the last slice all 12 are lit.
+  **The lit look** (measured from the reference's lit sections, 2026-12-24): solid, cyan at the edges
+  (70, 240, 252) to near white in the middle (250, 255, 250) — `MeterSectionFill.png` in
+  `Graphics/GameUI/ScoreTree`, a 128 × 8 horizontal gradient (a Sprite, clamped, no mipmaps), on every
+  fill in white. The references
+  only reach 0.06, so nothing shows the higher sections lit.
   It never counts slices itself (the result's `meter.slicesLit` isn't shown: the meter is empty by then).
 - **Empty after every game** (owner, 2026-12-24): once the last cascade is over — the board settled,
   before the outcome (big win, free games) — `ResetMeter` empties it and every label goes back to the
@@ -1204,9 +1211,8 @@ meter" (top of this file). **Wired in the scene on 2026-12-22** (below); its loo
   the result's `sectionIndex` every time (up to slice 741).
 
 **In the scene (2026-12-22):** `MeterView` on `MainCanvas/BG/SlotBG/LeftScoreTree`; its 12 `sections`
-bottom first — `Section Fills/Section 01–12` (Filled, vertical, origin bottom; a plain built-in
-sprite tinted blue for now) and `Section Values/Section 01–12` (TextMeshPro's default font for now);
-`GameManager.meterView` points to it. **Still to come:** the final art (`ToDo.md`, "Next up").
+bottom first — `Section Fills/Section 01–12` (Filled; `MeterSectionFill.png`, white — 2026-12-24) and `Section Values/Section 01–12` (TextMeshPro's default font for now);
+`GameManager.meterView` points to it.
 
 ### `BonusTreeView` — the Bonus tree (2026-12-24)
 

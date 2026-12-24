@@ -16,7 +16,8 @@ using UnityEngine.UI;
 // again once the last cascade is over (owner, 2026-12-24).
 //
 // As in the reference (owner, 2026-12-23): each burst fills the meter up to its new point at once,
-// and it waits there for the next one. The section the meter is in — the highest with a slice lit —
+// and it waits there for the next one. Only the sections it has passed are lit, each whole (owner,
+// 2026-12-24); the current one stays unlit under its label. The section the meter is in — the highest with a slice lit —
 // is the current one: its label shows the reached sprite font and breathes (grows and shrinks, over
 // and over) until the meter moves on; every other label shows the normal sprite font, at rest.
 // Emptying the meter puts every label back.
@@ -37,7 +38,7 @@ public class MeterView : MonoBehaviour
     [Serializable]
     public class SectionSlot
     {
-        [Tooltip("The section's lit part: an Image of type Filled (vertical, origin bottom). Its fill is the share of the section's slices lit.")]
+        [Tooltip("The section's lit part: an Image of type Filled. Lit whole (fill 1) once the meter has passed the section, otherwise off (fill 0).")]
         public Image fill;
         [Tooltip("The section's value. Optional.")]
         public TMP_Text valueText;
@@ -160,23 +161,28 @@ public class MeterView : MonoBehaviour
         SetCurrentSection(SectionOf(shownSlices));
     }
 
-    // Each section's fill = its share of the lit slices. Past the last slice every section is full.
+    // Only the sections the meter has passed are lit, whole (the reference, owner 2026-12-24): those
+    // below the current one. The current section stays unlit under its label, however many of its
+    // slices are lit. Past the last slice every section is lit, the top one too.
     private void Draw(int slicesLit)
     {
         if (sections == null) return;
+
+        int current = SectionOf(slicesLit);
+        bool full = false;
+        if (sectionConfigs.Count > 0)
+        {
+            int last = sectionConfigs.Count - 1;
+            full = slicesLit >= sectionStart[last] + sectionConfigs[last].slices;
+        }
 
         for (int i = 0; i < sections.Length; i++)
         {
             Image fill = sections[i]?.fill;
             if (fill == null) continue;
 
-            float amount = 0f;
-            if (i < sectionConfigs.Count && sectionConfigs[i].slices > 0)
-            {
-                int litInSection = Mathf.Clamp(slicesLit - sectionStart[i], 0, sectionConfigs[i].slices);
-                amount = (float)litInSection / sectionConfigs[i].slices;
-            }
-            fill.fillAmount = amount;
+            bool lit = i < sectionConfigs.Count && sectionConfigs[i].slices > 0 && (full || i < current);
+            fill.fillAmount = lit ? 1f : 0f;
         }
     }
 
