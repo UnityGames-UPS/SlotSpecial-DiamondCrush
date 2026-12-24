@@ -1,109 +1,205 @@
 using UnityEngine;
 using UnityEngine.UI;
 using DG.Tweening;
+using System;
 using System.Collections;
 
 public class OrientationChange : MonoBehaviour
 {
-    // Gold of Luck is portrait-only, so nothing here rotates. All that adapts is the CanvasScaler's
-    // match value, which letterboxes the 1080x1920 canvas — side margins on a wide desktop window,
-    // full-screen on a phone.
-    [Header("References")]
+    public enum OrientationMode
+    {
+        Landscape,
+        DesktopPortrait,
+        MobilePortrait
+    }
+
+    [Header("UI References")]
+    [SerializeField] private RectTransform UIWrapper;
     [SerializeField] private CanvasScaler CanvasScaler;
 
-    [Header("Transition")]
+    [Header("Transition Settings")]
     [SerializeField] private float transitionDuration = 0.2f;
     [SerializeField] private float waitForRotation = 0.2f;
-    private Vector2 referenceResolution;
-    private Tween matchTween;
-    private Coroutine rotationRoutine;
 
-    // Last size the match was calculated for. Update polls against these — SwitchDisplay only
-    // fires when the host page reports a resize, so without the poll nothing responds to the
-    // window changing shape in the editor, or in a build whose host reports late or not at all.
+    [Header("Device Detection Settings")]
+    [SerializeField] private string androidKeyword = "MB";
+    [SerializeField] private string iphoneKeyword = "IP";
+    [SerializeField] private string mobileKeyword = "mobile";
+    [SerializeField] private string currentDevice = "";
+
+    public static event Action<OrientationMode, int, int> OnOrientationChanged;
+    public event Action<OrientationMode, int, int> OnOrientationChangedInstance;
+
+    private Vector2 ReferenceAspect;
+    private Tween matchTween;
+    private Tween rotationTween;
+    private Coroutine rotationRoutine;
+    private bool isLandscape;
+    private OrientationMode currentMode = OrientationMode.Landscape;
+
     private int lastWidth = 0;
     private int lastHeight = 0;
 
+    public string CurrentDevice => currentDevice;
+    public OrientationMode CurrentMode => currentMode;
+    public bool IsLandscape => isLandscape;
+    public bool IsMobile => IsMobileDevice();
+
     private void Awake()
     {
-        referenceResolution = CanvasScaler.referenceResolution; 
-
-        ApplyMatch(Screen.width, Screen.height, instant: true);
+        if (CanvasScaler != null)
+        {
+            ReferenceAspect = CanvasScaler.referenceResolution;
+        }
+        else
+        {
+            ReferenceAspect = new Vector2(1920, 1080);
+        }
     }
 
-    void SwitchDisplay(string dimensions)
+    private void Start()
+    {
+        ApplyMatch(Screen.width, Screen.height);
+    }
+
+    public void DeviceCheck(string device)
+    {
+        DiviceCheck(device);
+    }
+
+    public void DiviceCheck(string device)
+    {
+        Debug.Log($"[OrientationChange] Device detected: {device}");
+        currentDevice = device;
+        int w = lastWidth > 0 ? lastWidth : Screen.width;
+        int h = lastHeight > 0 ? lastHeight : Screen.height;
+        ApplyMatch(w, h);
+    }
+
+    public bool IsMobileDevice()
+    {
+        if (!string.IsNullOrEmpty(currentDevice))
+        {
+            string dev = currentDevice.ToLower();
+            if (dev.Contains("desktop"))
+            {
+                return false;
+            }
+            return (!string.IsNullOrEmpty(androidKeyword) && dev.Contains(androidKeyword.ToLower())) ||
+                   (!string.IsNullOrEmpty(iphoneKeyword) && dev.Contains(iphoneKeyword.ToLower())) ||
+                   (!string.IsNullOrEmpty(mobileKeyword) && dev.Contains(mobileKeyword.ToLower()));
+        }
+#if UNITY_EDITOR
+        return true;
+#else
+        return Application.isMobilePlatform || SystemInfo.deviceType == DeviceType.Handheld;
+#endif
+    }
+
+    public void SwitchDisplay(string dimensions)
     {
         if (rotationRoutine != null) StopCoroutine(rotationRoutine);
         rotationRoutine = StartCoroutine(RotationCoroutine(dimensions));
     }
 
-    IEnumerator RotationCoroutine(string dimensions)
+    private IEnumerator RotationCoroutine(string dimensions)
     {
         yield return new WaitForSecondsRealtime(waitForRotation);
-
         string[] parts = dimensions.Split(',');
-        if (parts.Length == 2
-            && int.TryParse(parts[0], out int w)
-            && int.TryParse(parts[1], out int h)
-            && w > 0 && h > 0)
+        if (parts.Length == 2 && int.TryParse(parts[0], out int width) && int.TryParse(parts[1], out int height) && width > 0 && height > 0)
         {
-            ApplyMatch(w, h, instant: false);
+            ApplyMatch(width, height);
         }
         else
         {
-            Debug.LogWarning("[OrientationChange] Invalid dimensions: " + dimensions);
+            Debug.LogWarning("Unity: Invalid format received in SwitchDisplay");
         }
     }
 
-    private void ApplyMatch(int screenW, int screenH, bool instant)
+    private void ApplyMatch(int width, int height)
     {
-        lastWidth = screenW;
-        lastHeight = screenH;
+        lastWidth = width;
+        lastHeight = height;
+        isLandscape = width >= height;
+        bool isMobile = IsMobileDevice();
 
-        float refW = referenceResolution.x;
-        float refH = referenceResolution.y;
-
-        float widthScale = screenW / refW;
-        float heightScale = screenH / refH;
-
-        float targetMatch;
-        if (Mathf.Abs(heightScale - widthScale) < 0.0001f)
+        if (isLandscape)
         {
-            targetMatch = 0.5f;
+            currentMode = OrientationMode.Landscape;
+        }
+        else if (isMobile)
+        {
+            currentMode = OrientationMode.MobilePortrait;
         }
         else
         {
-            // Fit the whole canvas inside the window.
-            float targetScale = Mathf.Min(widthScale, heightScale);
-            float logRatio = Mathf.Log(heightScale / widthScale);
-            targetMatch = Mathf.Clamp01(Mathf.Log(targetScale / widthScale) / logRatio);
+            currentMode = OrientationMode.DesktopPortrait;
         }
 
-        if (instant)
+        // Apply Rotation: DesktopPortrait gets -90 degrees rotation, MobilePortrait & Landscape get 0 degrees.
+        Quaternion targetRotation = (currentMode == OrientationMode.DesktopPortrait) ? Quaternion.Euler(0, 0, -90) : Quaternion.identity;
+        if (UIWrapper != null)
         {
-            CanvasScaler.matchWidthOrHeight = targetMatch;
-            return;
+            if (rotationTween != null && rotationTween.IsActive()) rotationTween.Kill();
+            rotationTween = UIWrapper.DOLocalRotateQuaternion(targetRotation, transitionDuration).SetEase(Ease.OutCubic);
         }
 
-        if (matchTween != null && matchTween.IsActive()) matchTween.Kill();
-        matchTween = DOTween
-          .To(
-            () => CanvasScaler.matchWidthOrHeight,
-            x => CanvasScaler.matchWidthOrHeight = x,
-            targetMatch,
-            transitionDuration)
-          .SetEase(Ease.InOutQuad);
+        // Calculate CanvasScaler Match Width/Height
+        if (CanvasScaler != null)
+        {
+            Vector2 refRes = (currentMode == OrientationMode.MobilePortrait) ? new Vector2(1080f, 1920f) : new Vector2(1920f, 1080f);
+            CanvasScaler.referenceResolution = refRes;
+
+            float refW = refRes.x;
+            float refH = refRes.y;
+
+            float scaleW, scaleH;
+            if (currentMode == OrientationMode.DesktopPortrait)
+            {
+                // In DesktopPortrait, UIWrapper is rotated -90 degrees.
+                // Canvas width (1920) corresponds to screen height.
+                // Canvas height (1080) corresponds to screen width.
+                scaleW = (float)height / refW;
+                scaleH = (float)width / refH;
+            }
+            else
+            {
+                scaleW = (float)width / refW;
+                scaleH = (float)height / refH;
+            }
+
+            float targetMatch = (scaleW <= scaleH) ? 0f : 1f;
+
+            if (matchTween != null && matchTween.IsActive()) matchTween.Kill();
+            matchTween = DOTween.To(() => CanvasScaler.matchWidthOrHeight, x => CanvasScaler.matchWidthOrHeight = x, targetMatch, transitionDuration).SetEase(Ease.InOutQuad);
+        }
+
+        Debug.Log($"[OrientationChange] Dimensions: {width}x{height}, Mode: {currentMode}, isLandscape: {isLandscape}, isMobile: {isMobile}");
+
+        // Notify Listeners (including OCController)
+        OnOrientationChanged?.Invoke(currentMode, width, height);
+        OnOrientationChangedInstance?.Invoke(currentMode, width, height);
     }
+
     private void Update()
     {
         if (Screen.width != lastWidth || Screen.height != lastHeight)
         {
-            ApplyMatch(Screen.width, Screen.height, instant: false);
+            ApplyMatch(Screen.width, Screen.height);
         }
 
 #if UNITY_EDITOR
         if (Input.GetKeyDown(KeyCode.Space))
-            SwitchDisplay($"{Screen.width},{Screen.height}");
+        {
+            int w = lastHeight > 0 ? lastHeight : Screen.height;
+            int h = lastWidth > 0 ? lastWidth : Screen.width;
+            SwitchDisplay(w + "," + h);
+        }
+        if (Input.GetKeyDown(KeyCode.M))
+        {
+            string nextDevice = IsMobileDevice() ? "desktop" : "mobile";
+            DiviceCheck(nextDevice);
+        }
 #endif
     }
 }
