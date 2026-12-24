@@ -246,6 +246,7 @@ public class BonusTreeView : MonoBehaviour
         if (spinTime > 0f)
         {
             sequence.Insert(0f, rt.DOLocalRotate(new Vector3(0f, spinDegrees, 0f), spinTime, RotateMode.FastBeyond360).SetEase(Ease.Linear));
+            sequence.OnStart(() => AudioManager.Instance?.PlayPenguinWin());
         }
         sequence.Insert(waitFor, DOTween.To(() => 0f, t => rt.localPosition = Vector3.LerpUnclamped(from, to, t), 1f, flight).SetEase(Ease.Linear));
         sequence.Insert(waitFor, rt.DOSizeDelta(landedSize, flight).SetEase(Ease.InQuad));

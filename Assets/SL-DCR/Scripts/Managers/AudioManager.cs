@@ -41,9 +41,11 @@ public class AudioManager : MonoBehaviour
              "lands, so it cannot share a source with sounds that must play on past that moment, and " +
              "the spin loop's source is still busy with the reels then.")]
     [SerializeField] private AudioSource anticipationSource;
+    [Tooltip("Dedicated source for successive match highlights so their clips can restart without overlapping.")]
+    [SerializeField] private AudioSource matchGroupSource;
 
     [Header("Audio Clips")]
-    [Tooltip("The base game's music, looped (AT: bg .mp3).")]
+    [Tooltip("The base game's music, looped.")]
     [SerializeField] private AudioClip clipGameMainBg;
     [SerializeField] private AudioClip clipBetPlusMinus;
     [SerializeField] private AudioClip clipMaxBetReached;
@@ -58,8 +60,11 @@ public class AudioManager : MonoBehaviour
     [SerializeField] private AudioClip clipTurboButton;
 
     [Header("Audio Clips - Free Games")]
-    [Tooltip("The \"N FREE GAMES\" popup, on the trigger and on a retrigger, while the BlueOrbs loop (AT: 10 free games while moon sparkles.mp3). The name is a leftover.")]
+    [Tooltip("Plays when the first Free Games Awarded panel opens.")]
     [SerializeField] private AudioClip clipCongratulations;
+
+    [Tooltip("Plays once as each automatic free spin begins.")]
+    [SerializeField] private AudioClip clipFreeGamesSpinStart;
 
     [Tooltip("Anticipation (AT: Riser 1.mp3): plays while reels are held, and is cut when the last held reel lands. Needs anticipationSource.")]
     [SerializeField] private AudioClip clipAnticipation;
@@ -67,13 +72,21 @@ public class AudioManager : MonoBehaviour
     [Tooltip("Music for the free games, in place of clipGameMainBg until the round ends. Empty: the main music plays on through the bonus.")]
     [SerializeField] private AudioClip clipFreeSpinsMusic;
 
-    [Tooltip("The CONGRATULATIONS popup at the end of the bonus: once, as it opens and counts up; cut at COLLECT (AT: congrats.mp3). The name is a leftover.")]
+    [Tooltip("Plays when the free games Total Win popup opens and stops on TAKE.")]
     [SerializeField] private AudioClip clipTotalWin;
 
-    [Header("Audio Clips - AT's (until Diamond Crush's sounds)")]
-    [Tooltip("Each reel landing (AT: reel stop.mp3). Several reels in the same frame (a quick stop) play it once.")]
+    [Header("Audio Clips - Diamond Crush")]
+    [Tooltip("Each reel landing and cascade refill. Several reels landing in the same frame play it once.")]
     [SerializeField] private AudioClip clipReelStop;
+    [SerializeField] private AudioClip clipEachWinLine;
+    [SerializeField] private AudioClip clipWinlineBurst;
+    [Tooltip("One overlapping play per penguin when it starts twirling.")]
+    [SerializeField] private AudioClip clipPenguinWin;
+    [SerializeField] private AudioClip clipShockingWildBlast;
+    [SerializeField] private AudioClip clipShatteringWildBlast;
+    [SerializeField] private AudioClip clipUnstableWildBlast;
 
+    [Header("Audio Clips - Aladdin's Treasure")]
     [Tooltip("A reel landing with a BlueOrb on it (AT: moon in slot .mp3), base game and free games.")]
     [SerializeField] private AudioClip clipOrbLand;
 
@@ -131,6 +144,7 @@ public class AudioManager : MonoBehaviour
         if (reserveSource      != null) reserveSource.volume      = v;
         if (spinLoopSource     != null) spinLoopSource.volume     = v;
         if (anticipationSource != null) anticipationSource.volume = v;
+        if (matchGroupSource   != null) matchGroupSource.volume   = v;
     }
 
     /// <summary>
@@ -315,14 +329,43 @@ public class AudioManager : MonoBehaviour
         PlayUISound(clipWinPresentationStart);
     }
 
+    internal void PlayMatchGroup()
+    {
+        if (!_sfxEnabled || clipEachWinLine == null) return;
+        StopSource(matchGroupSource);
+        PlaySfxOnce(matchGroupSource, clipEachWinLine);
+    }
+
+    internal void StopMatchGroup() => StopSource(matchGroupSource);
+
+    internal void PlayWinlineBurst() => PlayUISound(clipWinlineBurst);
+
+    internal void PlayPenguinWin()
+    {
+        // The reserve source plays one-shots independently of the UI source that TAKE can stop.
+        if (_sfxEnabled && clipPenguinWin != null && reserveSource != null)
+            reserveSource.PlayOneShot(clipPenguinWin);
+    }
+
+    internal void PlayWildBlast(WildKind kind)
+    {
+        switch (kind)
+        {
+            case WildKind.Shocking: PlayUISound(clipShockingWildBlast); break;
+            case WildKind.Shattering: PlayUISound(clipShatteringWildBlast); break;
+            case WildKind.Unstable: PlayUISound(clipUnstableWildBlast); break;
+        }
+    }
+
     // 16. Turbo / spin-speed toggle
     internal void PlayTurboButton() => PlayUISound(clipTurboButton);
 
-    // 17. Free games cues. PlayCongratulations is the "N FREE GAMES" popup's (the name is a leftover).
-    internal void PlayCongratulations() => PlayUISound(clipCongratulations);
+    internal void PlayFreeGamesAwarded() => PlayUISound(clipCongratulations);
+    internal void PlayFreeGamesSpinStart() => PlayUISound(clipFreeGamesSpinStart);
 
-    // 18. AT's cues (2026-11-24), until Diamond Crush's sounds come.
     internal void PlayReelStop()   => PlayOncePerFrame(clipReelStop);
+
+    // 18. AT's cues (2026-11-24).
     internal void PlayOrbLand()    => PlayOncePerFrame(clipOrbLand);
     internal void PlayFrameEffect() => PlayOncePerFrame(clipFrameEffect);
     internal void PlayTransition() => PlayUISound(clipTransition);

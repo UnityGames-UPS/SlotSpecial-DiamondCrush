@@ -747,8 +747,7 @@ public class GameManager : MonoBehaviour
 
     // Diamond Crush's free games (FreeGames.md, as the free-games reference — measured frame by frame,
     // 2026-12-24). GameManager runs the sequence; FeaturePopupView, BonusTreeView and the board show it
-    // and call back. Every figure shown is the server's (payload.freeGames). No music or sound yet
-    // (owner, 2026-12-24); no background change until its art comes.
+    // and call back. Every figure shown is the server's (payload.freeGames).
 
     // A base game that awarded free games.
     private bool IsFreeGamesTrigger(SpinResult result)
@@ -784,8 +783,9 @@ public class GameManager : MonoBehaviour
         yield return ShowGamesAwarded(award.awarded, () =>
         {
             if (featurePopupView != null) featurePopupView.ShowRemainingBoard(remaining);
-        });
+        }, playAwardSound: true);
 
+        AudioManager.Instance?.PlayFreeSpinsMusic();
         yield return new WaitForSeconds(firstFreeGameDelay);
         StartNextFreeGame();
     }
@@ -840,7 +840,7 @@ public class GameManager : MonoBehaviour
             yield return ShowGamesAwarded(game.awarded, () =>
             {
                 if (featurePopupView != null) featurePopupView.SetRemaining(withNew);
-            });
+            }, playAwardSound: true);
         }
 
         freeGamesShownRemaining = game.remaining;
@@ -877,7 +877,12 @@ public class GameManager : MonoBehaviour
         yield return new WaitForSeconds(freeGamesEndDelay);
 
         bool taken = false;
-        pendingFeatureTake = () => taken = true;
+        pendingFeatureTake = () =>
+        {
+            AudioManager.Instance?.StopTotalWin();
+            AudioManager.Instance?.PlayBgMusic();
+            taken = true;
+        };
         uiManager.SetSpinButtonMode(UIManager.SpinButtonMode.FeatureTake);
 
         if (featurePopupView != null)
@@ -914,7 +919,7 @@ public class GameManager : MonoBehaviour
     }
 
     // "N / Free Games Awarded"; onUp runs once it is up, and this returns once it has gone.
-    private IEnumerator ShowGamesAwarded(int games, System.Action onUp)
+    private IEnumerator ShowGamesAwarded(int games, System.Action onUp, bool playAwardSound = false)
     {
         if (featurePopupView == null)
         {
@@ -923,7 +928,7 @@ public class GameManager : MonoBehaviour
         }
 
         bool closed = false;
-        featurePopupView.ShowGamesAwarded(games, onUp, () => closed = true);
+        featurePopupView.ShowGamesAwarded(games, onUp, () => closed = true, playAwardSound);
         yield return new WaitUntil(() => closed);
     }
 

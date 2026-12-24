@@ -1016,7 +1016,6 @@ public class GridView : MonoBehaviour
         for (int p = 0; p < step.PayPhases.Count; p++)
         {
             PayPhase phase = step.PayPhases[p];
-            AudioManager.Instance?.PlayWinPresentationStart();
 
             if (phase.Kind == PayPhaseKind.Explosion && phase.Wild != null)
             {
@@ -1040,9 +1039,6 @@ public class GridView : MonoBehaviour
                 // The server's x10 / x100 on the cells that pay it
                 for (int i = 0; i < phase.Cells.Count; i++) ShowCellMultiplier(phase.Cells[i]);
 
-                // An explosion: the wild's blast
-                if (phase.Kind == PayPhaseKind.Explosion && phase.Wild != null) PlayWildBlast(phase.Wild);
-
                 yield return isSlamStopRequested ? WaitSlamMicro : waitWinPulse;
             }
 
@@ -1061,6 +1057,7 @@ public class GridView : MonoBehaviour
             ShowPhaseTotal(phase.Win);
             if (phaseTotalShownAt >= 0f && !isSlamStopRequested) yield return waitPhaseTotalLead;
 
+            if (phase.Cells.Count > 0) AudioManager.Instance?.PlayWinlineBurst();
             for (int i = 0; i < phase.Cells.Count; i++) BurstCell(phase.Cells[i].Position, phase.Cells[i].Win);
             onPhaseDestroyed?.Invoke(phase);
 
@@ -1082,6 +1079,7 @@ public class GridView : MonoBehaviour
             if (!InBoard(explosion.Wild.Position) || boardItems[explosion.Wild.Position.Column, explosion.Wild.Position.Row] == null) continue;
             PulseSlot(explosion.Wild.Position, 0);
             PlayWildBlast(explosion.Wild);
+            AudioManager.Instance?.PlayWildBlast(explosion.Wild.Kind);
             phaseCellsScratch.Add(explosion.Wild.Position);
             // A pair's area wild with nothing to destroy still leaves its watermark
             FindPairsMarkedBy(step, explosion.Wild.Position);
@@ -1167,6 +1165,7 @@ public class GridView : MonoBehaviour
             }
 
             if (phaseCellsScratch.Count == first) continue;
+            if (!isSlamStopRequested) AudioManager.Instance?.PlayMatchGroup();
             yield return WaitUnlessSlammed(perGroup);
 
             // Time's up: this group goes straight back to rest, mid-swing
@@ -1177,6 +1176,7 @@ public class GridView : MonoBehaviour
             }
         }
 
+        AudioManager.Instance?.StopMatchGroup();
         if (isSlamStopRequested) yield return WaitSlamMicro;
     }
 
@@ -1251,11 +1251,16 @@ public class GridView : MonoBehaviour
                 if (slot != null) slot.PlayCharge(shockingTint);
             }
             ShowLightning(wildPos);
+            AudioManager.Instance?.PlayWildBlast(wild.Kind);
             float hold = cue > 0
                 ? (explosion.blastStart - cue) / explosionFps
                 : (isQuickSpinMode ? shockingLightningHoldQuick : shockingLightningHold);
             yield return WaitUnlessSlammed(hold);
             HideLightning();
+        }
+        else
+        {
+            AudioManager.Instance?.PlayWildBlast(wild.Kind);
         }
 
         onPhaseDestroyed?.Invoke(phase);
@@ -1269,6 +1274,7 @@ public class GridView : MonoBehaviour
 
         // The wild's total appears with its burst
         ShowPhaseTotal(phase.Win);
+        if (wildCellsScratch.Count > 0) AudioManager.Instance?.PlayWinlineBurst();
 
         if (spreads)
         {

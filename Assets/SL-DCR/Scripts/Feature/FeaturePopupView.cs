@@ -165,7 +165,7 @@ public class FeaturePopupView : MonoBehaviour
 
     // "N / Free Games Awarded" with the wash: grows in, holds, shrinks away as the wash goes. onUp runs
     // as it reaches its full size (the trigger fades the left board in then), onClosed once it has gone.
-    internal void ShowGamesAwarded(int games, Action onUp, Action onClosed)
+    internal void ShowGamesAwarded(int games, Action onUp, Action onClosed, bool playAwardSound)
     {
         StyleTexts();
         if (awardedGroup == null)
@@ -184,6 +184,7 @@ public class FeaturePopupView : MonoBehaviour
         awardedGroup.DOKill();
         awardedGroup.localScale = Vector3.one * awardedTinyScale;
         awardedGroup.gameObject.SetActive(true);
+        if (playAwardSound) AudioManager.Instance?.PlayFreeGamesAwarded();
         FadeWash(washAlpha, washInTime);
 
         Sequence sequence = DOTween.Sequence()
@@ -240,6 +241,7 @@ public class FeaturePopupView : MonoBehaviour
         }
         totalGroup.localScale = Vector3.one * totalTinyScale;
         totalGroup.gameObject.SetActive(true);
+        AudioManager.Instance?.PlayTotalWin();
         FadeWash(washAlpha, washInTime);
 
         tweens.Add(totalGroup.DOScale(1f, totalGrowTime).SetEase(Ease.Linear).OnComplete(() => onUp?.Invoke()));

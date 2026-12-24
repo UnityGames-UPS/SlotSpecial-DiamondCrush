@@ -552,6 +552,7 @@ public class UIManager : MonoBehaviour
         // (owner). The bet and settings stay locked by the feature (SetFeatureButtonLock).
         if (gameManager.isInFreeSpins)
         {
+            AudioManager.Instance?.PlayFreeGamesSpinStart();
             SetSpinStopButtonStates(isSpinningState: true, isInteractable: true);
         }
         else
